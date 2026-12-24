@@ -30,7 +30,7 @@ import "@cell/ui/theme";
 Each release carries the package as a file. No registry and no account is needed:
 
 ```
-npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.3.0/cell-ui-0.3.0.tgz
+npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.3.1/cell-ui-0.3.1.tgz
 ```
 
 ## Work on it
