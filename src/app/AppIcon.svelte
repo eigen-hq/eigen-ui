@@ -4,7 +4,6 @@
   // say: class names the state, children lay a badge over the tile. size is
   // in pixels, or a CSS length where the place around it decides.
   import type { Snippet } from "svelte";
-  import Mark from "../mark/Mark.svelte";
   import type { Logo } from "./logos.js";
   let { title, mark, size = 56, tip, class: cls = "", children }: { title: string; mark?: Logo; size?: number | string; /** What the pointer reads, if anything. */ tip?: string; class?: string; children?: Snippet } = $props();
   const initials = $derived(title.trim().split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase());
@@ -12,8 +11,7 @@
 </script>
 
 <span data-icon class="tile {cls}" class:img={mark && "url" in mark} class:own={mark && "own" in mark} style:--ts={typeof size === "number" ? `${size}px` : size} style:--c={hex ? `color-mix(in oklch, #${hex} calc(var(--appsat, 1) * 100%), var(--app-mono))` : "var(--app-mono)"} title={tip}>
-  {#if mark && "own" in mark}<Mark />
-  {:else if mark && "path" in mark}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mark.path} /></svg>
+  {#if mark && "path" in mark}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mark.path} /></svg>
   {:else if mark && "url" in mark}<img src={mark.url} alt="" draggable="false" />
   {:else}<b aria-hidden="true" data-i={initials}></b>{/if}
   {@render children?.()}
