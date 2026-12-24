@@ -16,6 +16,9 @@ or a person's data.
 | `@cell/ui/Icon.svelte`, `@cell/ui/icons` | Icons (Phosphor), one name per meaning |
 | `@cell/ui/Mark.svelte`, `@cell/ui/mark.svg` | The mark |
 | `@cell/ui/Mascot.svelte`, `@cell/ui/mascot` | The mark with a face, and its animation without a framework |
+| `@cell/ui/AppIcon.svelte`, `@cell/ui/logos` | An app's tile, and the logos of the apps people open |
+| `@cell/ui/newest` | Overlapping loads: only the newest answer counts, reloads run one at a time |
+| `@cell/ui/dictation`, `@cell/ui/qr` | Speech to WAV while it grows; QR codes |
 
 ```ts
 import "@cell/ui/base.css";
@@ -27,7 +30,7 @@ import "@cell/ui/theme";
 Each release carries the package as a file. No registry and no account is needed:
 
 ```
-npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.2.0/cell-ui-0.2.0.tgz
+npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.3.0/cell-ui-0.3.0.tgz
 ```
 
 ## Work on it
