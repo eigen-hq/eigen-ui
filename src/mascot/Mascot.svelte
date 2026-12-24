@@ -1,8 +1,9 @@
 <script lang="ts">
   // The agent: the mark with a face. ring wraps it in the agent's gradient
-  // (where it is busy or speaks); hover is the mood it shows under the pointer.
-  import { animate, hop, type Mood } from "./mascot.js";
-  let { mood = "neutral", hover, size = 24, ring = false, label }: { mood?: Mood; hover?: Mood; size?: number; ring?: boolean; label?: string } = $props();
+  // (where it is busy or speaks); hover is the mood it shows under the pointer;
+  // look lets its eyes follow the pointer.
+  import { animate, hop, watch, type Mood } from "./mascot.js";
+  let { mood = "neutral", hover, size = 24, ring = false, look = false, label }: { mood?: Mood; hover?: Mood; size?: number; ring?: boolean; look?: boolean; label?: string } = $props();
   let over = $state(false);
   let svg = $state<SVGSVGElement>();
   const now = $derived<Mood>(over && hover ? hover : mood);
@@ -10,7 +11,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span class="m" class:ring style:--ms="{size}px" role={label ? "img" : undefined} aria-label={label} onpointerenter={() => (over = true)} onpointerleave={() => (over = false)} onclick={() => svg && hop(svg)}>
-  <svg bind:this={svg} viewBox="0 0 160 160" aria-hidden="true" use:animate={() => now}>
+  <svg bind:this={svg} viewBox="0 0 160 160" aria-hidden="true" use:animate={() => now} use:watch={look}>
     <g data-p="b"><rect data-p="el" /><rect data-p="er" /><g data-p="al"><rect data-p="sl" /></g><g data-p="ar"><rect data-p="sr" /></g></g>
   </svg>
 </span>

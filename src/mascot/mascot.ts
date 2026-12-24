@@ -6,6 +6,8 @@
 export const MOODS = {
   logo: { face: 0 },
   neutral: {},
+  // No model answers here: it is there, with its eyes closed.
+  sleep: { eyeH: 0.1, eyeW: 1.1, eyeY: 6, smile: 14, mouth: -8 },
   hello: { smile: 36, mouth: 6, tilt: 10, wobble: 1 },
   listen: { eyeH: 1.15, ly: -0.3, smile: 22, listen: 1 },
   think: { lx: 0.9, ly: -0.9, smile: 4, mouth: -10, eyeH: 0.9, writing: 1 },
@@ -33,7 +35,18 @@ function target(m: Mood): Pose {
 }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-const live = new Map<SVGSVGElement, { s: State; mood: () => Mood }>();
+const live = new Map<SVGSVGElement, { s: State; mood: () => Mood; look: boolean }>();
+
+// Where the pointer was last, for the faces whose eyes follow it.
+const pointer = { x: 0, y: 0, at: -1e9 };
+addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() }), { passive: true });
+/** Turns the eyes toward the pointer while it moves. */
+function follow(el: SVGSVGElement, tg: Pose, now: number) {
+  if (still.matches || now - pointer.at > 4000) return;
+  const r = el.getBoundingClientRect(), dx = pointer.x - r.left - r.width / 2, dy = pointer.y - r.top - r.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160);
+  tg.lx += (dx / d) * k * 1.5;
+  tg.ly += (dy / d) * k * 1.6;
+}
 let frame = 0;
 
 const W = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -71,8 +84,9 @@ function draw(el: SVGSVGElement, s: State, t: number) {
 
 function step(now: number) {
   const t = now / 1000;
-  for (const [el, { s, mood }] of live) {
+  for (const [el, { s, mood, look }] of live) {
     const tg = target(mood());
+    if (look) follow(el, tg, now);
     const dt = Math.min(0.05, t - (s.last || t));
     s.last = t;
     const k = still.matches ? 1 : 1 - Math.exp(-dt * 9);
@@ -86,7 +100,7 @@ function step(now: number) {
 /** Svelte action: animates one mascot svg toward the mood the getter gives. */
 export function animate(el: SVGSVGElement, mood: () => Mood) {
   const start = mood() === "logo" ? "logo" : "neutral";
-  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, hop: 0, hopT: 0, last: 0 }, mood });
+  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, hop: 0, hopT: 0, last: 0 }, mood, look: false });
   if (!frame) frame = requestAnimationFrame(step);
   return {
     update(next: () => Mood) {
@@ -97,6 +111,16 @@ export function animate(el: SVGSVGElement, mood: () => Mood) {
       live.delete(el);
     },
   };
+}
+
+/** Svelte action beside animate: the eyes follow the pointer while it is on. */
+export function watch(el: SVGSVGElement, on: boolean) {
+  const set = (look: boolean) => {
+    const e = live.get(el);
+    if (e) e.look = look;
+  };
+  set(on);
+  return { update: set };
 }
 
 /** A little hop, for a tap on the mascot. */
