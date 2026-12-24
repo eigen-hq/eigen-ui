@@ -12,8 +12,8 @@ import {
   siUmami, siVaultwarden, siWikidotjs, siWoocommerce, siWordpress, siZulip,
 } from "simple-icons";
 
-/** own: the product's own mark. */
-export type Logo = { url: string } | { path: string; hex: string; title?: string } | { own: true; hex: string };
+/** own: the product's own mark. It has a path too, for whoever draws marks into a picture. */
+export type Logo = { url: string } | { own?: true; path: string; hex: string; title?: string };
 
 /** Logos that are files, by name. Each address is written out: a bundler finds the file only so. */
 export const files: ReadonlyMap<string, string> = new Map([
@@ -30,8 +30,8 @@ export const files: ReadonlyMap<string, string> = new Map([
   ["vikunja", new URL("./logos/vikunja.svg", import.meta.url).href],
 ]);
 
-/** Marks of simple-icons, by name. */
-export const brands: ReadonlyMap<string, { path: string; hex: string; title: string }> = new Map(
+/** Marks drawn in one color on a field of 24 by 24, by name: those of simple-icons and our own. */
+export const brands: ReadonlyMap<string, { own?: true; path: string; hex: string; title: string }> = new Map<string, { own?: true; path: string; hex: string; title: string }>(
   [
     siActualbudget, siAffine, siAppsmith, siAudiobookshelf, siBaserow, siBigbluebutton, siBitwarden, siCaldotcom, siChatwoot, siClaude, siCollaboraonline,
     siDirectus, siDiscourse, siDrupal, siElement, siEnte, siErpnext, siExcalidraw, siFormbricks, siFreshrss, siGhost, siGitea, siGitlab, siGooglegemini,
@@ -40,7 +40,13 @@ export const brands: ReadonlyMap<string, { path: string; hex: string; title: str
     siPeertube, siPenpot, siPerplexity, siPlausibleanalytics, siPrestashop, siRedmine, siRocketdotchat, siRoundcube, siSeafile, siShopware, siTrilium,
     siUmami, siVaultwarden, siWikidotjs, siWoocommerce, siWordpress, siZulip,
   ].map((i) => [i.slug, { path: i.path, hex: i.hex, title: i.title }]),
-);
+).set("office", {
+  // Our office suite is an app like any other; it carries our mark (Mark.svelte, three quarters the size).
+  own: true,
+  hex: "111111",
+  title: "Eigen Office",
+  path: "M.75 0h12a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-12A.75.75 0 0 1 0 5.25V.75A.75.75 0 0 1 .75 0zM.75 7.5h12a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-12a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 .75-.75zM24 23.25a.75.75 0 0 1-.75.75H6.75a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 0 .75-.75V6.75a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 .75.75z",
+});
 
 /** Names apps go by where the mark is filed otherwise. */
 const alias: Record<string, string> = {
@@ -58,8 +64,6 @@ export function logo(...names: (string | undefined)[]): Logo | undefined {
     if (!n) continue;
     const k = norm(n), url = files.get(k);
     if (url) return { url };
-    // Our office suite is an app like any other; it carries our mark.
-    if (k === "office") return { own: true, hex: "111111" };
     const brand = brands.get(k);
     if (brand) return brand;
   }
