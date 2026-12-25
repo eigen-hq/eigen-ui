@@ -17,25 +17,54 @@ or a person's data.
 | `@cell/ui/Mark.svelte`, `@cell/ui/mark.svg` | The mark |
 | `@cell/ui/Mascot.svelte`, `@cell/ui/mascot` | The mark with a face, and its animation without a framework |
 | `@cell/ui/AppIcon.svelte`, `@cell/ui/logos` | An app's tile, and the logos of the apps people open |
+| `@cell/ui/keyboard` | What a keyboard and a screen reader expect. Loading it makes every `role="radiogroup"` and `role="tablist"` one stop for Tab, walked with the arrow keys. When the button that has the keyboard goes, the keyboard stays in the nearest box that is left. Actions: `dialog` (takes the keyboard and gives it back), `menu`, `arrived` (what a press put there), `lends` (a note that goes by itself). `say` speaks to a screen reader, `turned` after a page changed |
+| `@cell/ui/a11y` | For tests only: what every interface is checked for against WCAG 2.2 AA |
 | `@cell/ui/newest` | Overlapping loads: only the newest answer counts, reloads run one at a time |
 | `@cell/ui/dictation`, `@cell/ui/qr` | Speech to WAV while it grows; QR codes |
 
 ```ts
 import "@cell/ui/base.css";
 import "@cell/ui/theme";
+import "@cell/ui/keyboard";
 ```
+
+## Accessible from the start
+
+- **Words are read in every look.** `--ink`, `--mute`, `--link`, `--ok`, `--bad` and `--warn-ink` hold 4.5:1 on
+  `--bg-page`, `--surface` and `--raised`, in all seven looks and both tones; `--warn`, `--accent` and `--edge` hold
+  the 3:1 of what is drawn. Yellow as text is `--warn-ink`, the agent's gradient as text `--grad-ink`, words on red
+  `--on-bad`.
+- **A field shows where it is.** What one fills in or switches has an edge: `box-shadow: inset 0 0 0 1px var(--edge)`.
+- **The device's settings count.** Larger letters in the browser, more contrast, no motion and the colors of a
+  Windows contrast theme come through without a line in the interface.
+- **Letters that are a picture** (initials, a key) are drawn from `data-i`, so nobody has to listen to them.
+
+Each interface checks its pages with one call; it finds what axe finds, and what axe cannot see: contrast measured from
+the pixels, fields without an edge, words cut off when narrow, large or spaced out, and where Tab leads.
+
+```ts
+import { audit } from "@cell/ui/a11y";
+
+expect(await audit(page, { name: "Orders", path: "/orders" }, { lang: "de" })).toEqual([]);
+// What opens over the page, on a phone:
+expect(await audit(page, { name: "New order", path: "/orders" }, { phone: true, open: (p) => p.getByRole("button", { name: "New" }).click() })).toEqual([]);
+```
+
+It needs `@playwright/test` and `@axe-core/playwright` as development dependencies.
 
 ## Use it
 
 Each release carries the package as a file. No registry and no account is needed:
 
 ```
-npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.3.1/cell-ui-0.3.1.tgz
+npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.4.0/cell-ui-0.4.0.tgz
 ```
 
 ## Work on it
 
-`npm ci`, then `npm run check` (types, build, tests). To try a change in an interface, run `npm pack`
+`npm ci`, then `npm run check` (types, build, tests). `npm run gallery` shows every shared part on one page
+(`http://localhost:5223`), and `npm run e2e` checks it in all looks, by keyboard, and that each check still finds the
+fault it is there for. To try a change in an interface, run `npm pack`
 here and install the file there. To release, raise `version` in `package.json` and merge to `main`:
 the workflow publishes that version once.
 

@@ -16,15 +16,16 @@
   --vizg: linear-gradient(90deg, var(--vz1), var(--vz2), var(--vz3), var(--vz4));
   --r-2: 2px;
   --r-xs: 4px;
-  --t-mark: calc(10px * var(--k));
-  --t-micro: calc(11px * var(--k));
-  --t-cap: calc(12px * var(--k));
-  --t-sm: calc(13px * var(--k));
-  --t-body: calc(14px * var(--k));
-  --t-lead: calc(16px * var(--k));
-  --t-title: calc(20px * var(--k));
-  --t-num: calc(32px * var(--k));
-  --t-hero: calc(44px * var(--k));
+  /* In rem: whoever set larger letters in their browser gets them here. */
+  --t-mark: calc(0.625rem * var(--k));
+  --t-micro: calc(0.6875rem * var(--k));
+  --t-cap: calc(0.75rem * var(--k));
+  --t-sm: calc(0.8125rem * var(--k));
+  --t-body: calc(0.875rem * var(--k));
+  --t-lead: calc(1rem * var(--k));
+  --t-title: calc(1.25rem * var(--k));
+  --t-num: calc(2rem * var(--k));
+  --t-hero: calc(2.75rem * var(--k));
   --tr-d: -0.03em;
   --tr-t: -0.02em;
   --tr-s: -0.01em;
@@ -78,7 +79,7 @@ textarea {
   input,
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: max(16px, 1rem) !important;
   }
 }
 button {
@@ -107,14 +108,20 @@ strong {
   scrollbar-width: thin;
   scrollbar-color: var(--hl3) transparent;
 }
-:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+:is(a, button, input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-/* Letters that are a picture, not words: initials, an app's letter, a key to press. */
+/* The page itself has the keyboard only so that a reader goes on from there: nothing to press. */
+main[tabindex="-1"]:focus-visible {
+  outline: 0;
+}
+/* Letters that are a picture, not words: initials, an app's letter, a key to press. Screen readers leave them out. */
 [data-i]::before {
   content: attr(data-i);
+  content: attr(data-i) / "";
 }
+/* Read by screen readers only. */
 .vh {
   position: absolute;
   width: 1px;
@@ -443,6 +450,32 @@ strong {
   }
 }
 
+/* A device set to a few colors of its own (Windows contrast themes) drops
+   shadows and backgrounds, which is how buttons get their edge here and what
+   is picked shows. */
+@media (forced-colors: active) {
+  .b,
+  .kbd,
+  [role="switch"] {
+    border: 1px solid;
+  }
+  :is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  /* Color that says something, and apps as people know them. */
+  .dot,
+  [data-icon] {
+    forced-color-adjust: none;
+  }
+  .agentv {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
 /* Code: the mono face and the colors of highlighted code in both tones. */
 :root {
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
@@ -450,26 +483,18 @@ strong {
   --color-code-attr: #8fb8ee;
   --color-code-string: #a9cf8c;
   --color-code-number: #e3b07a;
-  --color-code-comment: #6e6c7d;
+  --color-code-comment: #918fa0;
   --color-code-title: #e6c07b;
   --color-code-variable: #7fd1c7;
 }
 :root[data-tone="paper"] {
-  --color-code-keyword: #b8485c;
+  --color-code-keyword: #b04156;
   --color-code-attr: #2f63b0;
-  --color-code-string: #4f7a2c;
+  --color-code-string: #4a7328;
   --color-code-number: #9a5b16;
-  --color-code-comment: #9a9486;
+  --color-code-comment: #6f6a5e;
   --color-code-title: #8a5a00;
   --color-code-variable: #18786c;
-}
-/* Read by screen readers only. */
-.vh {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 .mono {
   font-family: var(--font-mono);
