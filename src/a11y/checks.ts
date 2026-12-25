@@ -343,9 +343,11 @@ async function clipped(page: Page, scope: string | undefined) {
   return page.evaluate((scope) => {
     const { name, example, inFrame, seen } = window.a11y, out = new Map<string, { at: At; below: boolean }>();
     const cut = (el: Element, r: DOMRect): "" | "cut" | "below" => {
+      let reached = false; // what lies further down in a box that scrolls is a turn of the wheel away
       for (let e: Element | null = el; e && e !== document.body && e.id !== "app"; e = e.parentElement) {
         const s = getComputedStyle(e), box = e.getBoundingClientRect();
-        if (/hidden|clip/.test(s.overflowY) && s.webkitLineClamp === "none" && r.bottom - r.height * 0.3 > box.bottom) return r.top < box.bottom - 2 ? "cut" : "below";
+        reached ||= /auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1;
+        if (!reached && /hidden|clip/.test(s.overflowY) && s.webkitLineClamp === "none" && r.bottom - r.height * 0.3 > box.bottom) return r.top < box.bottom - 2 ? "cut" : "below";
         if (s.overflowX === "visible" || (r.right <= box.right + 2 && r.left >= box.left - 2)) continue;
         if (s.textOverflow === "ellipsis") return "";
         return /auto|scroll/.test(s.overflowX) && e.clientHeight <= 120 ? "" : "cut";
@@ -551,6 +553,17 @@ export type How = {
 };
 const ROOM = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }";
 
+/** Larger letters, as set in the browser: every size of the type hangs on it (base.css), and so do the widths in em at which a page changes its layout. */
+async function letters(page: Page, times: number) {
+  const browser = await page.context().newCDPSession(page).catch(() => undefined);
+  if (browser) await browser.send("Page.setFontSizes", { fontSizes: { standard: 16 * times, fixed: 13 * times } });
+  else await page.evaluate((x) => (document.documentElement.style.fontSize = x === 1 ? "" : `${x * 100}%`), times);
+  // A script of the page that asks matchMedia hears of it only with the next change of the window.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ ...size, height: size.height + 1 });
+  await page.setViewportSize(size);
+}
+
 /** Everything these tests know, on a page that is open: both tones, narrow, with large text and more room in it, and by keyboard. */
 export async function look(page: Page, found: Found, { scope, phone = false, lang, tab = !scope, still: rests = !scope && !phone }: How = {}) {
   const size = page.viewportSize()!;
@@ -575,10 +588,9 @@ export async function look(page: Page, found: Found, { scope, phone = false, lan
     await page.setViewportSize({ width: 320, height: 800 });
     await fits(page, found, scope, "cut-off-narrow", rest);
     await page.setViewportSize(size);
-    // Every size of the type hangs on the browser's own (base.css).
-    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await letters(page, 2);
     await fits(page, found, scope, "cut-off-large", rest);
-    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await letters(page, 1);
     const room = await page.addStyleTag({ content: ROOM });
     await fits(page, found, scope, "cut-off-spacing", rest);
     await room.evaluate((e) => (e as Element).remove());
