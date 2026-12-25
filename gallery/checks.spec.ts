@@ -37,7 +37,7 @@ for (const [name, { rules, html, lang }] of Object.entries(FAULTS))
 test("quiet: a page in order", async ({ page: tab }) => {
   const found = new Found("Test");
   const edge = "border:1px solid #767676;background:#fff";
-  await visit(tab, { name: "Test", path: "/test", html: page(`<nav aria-label="Main"><a href="#a">Home</a></nav><h2 id="a">Open</h2><p>Three wait for you, and one is on its way since yesterday.</p><label>Name <input style="${edge}"></label> <button>Send</button><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">A long name that is shortened on purpose, as the whole of it is on its own page and nobody needs it here in the list</p>`) });
+  await visit(tab, { name: "Test", path: "/test", html: page(`<nav aria-label="Main"><a href="#a">Home</a></nav><h2 id="a">Open</h2><p>Three wait for you, and one is on its way since yesterday.</p><label>Name <input style="${edge}"></label> <label>Day <input type="date" style="${edge}"></label> <button>Send</button><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">A long name that is shortened on purpose, as the whole of it is on its own page and nobody needs it here in the list</p>`) });
   await calm(tab);
   await look(tab, found, { lang: "en" });
   expect(found.list()).toEqual([]);
