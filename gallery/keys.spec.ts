@@ -23,7 +23,7 @@ test("it gets to whatever the keyboard gets to, and presses it", async ({ page }
   // A row of buttons with one stop, a field with a list, a box to tick, a file, an alert that comes with its words, a frame, and a part that keeps its insides to itself.
   await put(page, `<div role="group">${[0, 1, 2].map((i) => `<button tabindex="${i ? -1 : 0}" onclick="say('${i}')" onkeydown="({ ArrowRight: this.nextElementSibling, ArrowLeft: this.previousElementSibling })[event.key]?.focus()">Card ${i}</button>`).join("")}</div>
     <input role="combobox" aria-label="Who" aria-controls="who" aria-expanded="true" onkeydown="if (event.key === 'ArrowDown') this.setAttribute('aria-activedescendant', this.getAttribute('aria-activedescendant') === 'w0' ? 'w1' : 'w0'); if (event.key === 'Enter') say(this.getAttribute('aria-activedescendant'))"><div id="who" role="listbox"><div id="w0" role="option">Anna</div><div id="w1" role="option">Ben</div></div>
-    <label><input type="checkbox" onchange="say('ticked')">Agreed</label> <input type="file" aria-label="Photo"> <button onclick="this.insertAdjacentHTML('afterend', '<p role=alert>It is closed.</p>')">Ask</button>
+    <label><input type="checkbox" onchange="say('ticked')">Agreed</label> <input type="file" aria-label="Photo"> <a href="#line">To the end</a> <button onclick="this.insertAdjacentHTML('afterend', '<p role=alert>It is closed.</p>')">Ask</button>
     <iframe srcdoc="<button onclick='this.textContent = &quot;Closed&quot;'>Close</button>"></iframe>
     <div><template shadowrootmode="open"><button onclick="this.textContent = 'Thanks'">Help</button></template></div>`);
   await page.getByRole("button", { name: "Card 2" }).click();
@@ -34,6 +34,7 @@ test("it gets to whatever the keyboard gets to, and presses it", async ({ page }
   await page.getByLabel("Agreed").check();
   await page.getByLabel("Agreed").uncheck();
   await page.getByLabel("Photo").click();
+  await page.getByRole("link", { name: "To the end" }).click();
   await page.getByRole("button", { name: "Ask" }).click();
   await page.frameLocator("iframe").getByRole("button", { name: "Close" }).click();
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Closed" })).toBeVisible();
