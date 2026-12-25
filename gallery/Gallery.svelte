@@ -12,7 +12,7 @@
   import { PRESETS } from "../src/theme/knobs.js";
   import { theme } from "../src/theme/theme.svelte.js";
 
-  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), broken = $state(false), moves = $state(false);
+  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), ended = $state(false), broken = $state(false), moves = $state(false);
   let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), order = $state(["Apple", "Pear", "Plum"]);
   const close = () => (list = false);
 </script>
@@ -57,6 +57,7 @@
     <div class="row">{#if weighed}<b>Answer</b><p>It weighs three kilos.</p>{:else}<button class="b" onclick={() => ((weighed = true), say(" It weighs three kilos."))}>Weigh it</button>{/if}<button class="b">Scales</button></div>
     <div class="row"><button class="b" onclick={() => (broken = !broken)}>Call the mill</button>{#if broken}<div role="alert"><strong>The mill does not answer</strong><p>It may be closed.</p><p>Try it <b>after</b> lunch.</p><button class="b">Try again</button></div>{/if}</div>
     <div class="row" role="group" aria-label="Flour"><span>{ordered ? "It is on its way." : "Order more?"}</span><span>{#if ordered}<button class="b" onclick={() => (ordered = false)}>Stop it</button>{:else}<button class="b" onclick={() => (ordered = true)}>Yes</button>{/if}<button class="b">Details</button></span></div>
+    <div><h3>What runs for you</h3>{#each ["flour", "salt", "milk", "eggs", "yeast", "sugar", "butter"] as x, i (x)}<div class="row"><button class="b"><b>Every Sunday {x}.</b> <small>{i || !ended ? "At six." : "Ended."}</small></button>{#if !i}{#if ended}<button class="b">Undo</button>{:else}<button class="b" onclick={() => (ended = true)}>End it</button>{/if}{/if}</div>{/each}</div>
     <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
     <p class="row">{#if !moves}<button class="b" onclick={() => (moves = true)}>Change the address</button>{/if}</p>
     {#if moves}<form class="row" use:arrived><label><input type="radio" name="to" />Shop</label><label><input type="radio" name="to" checked />Mill</label></form>{/if}

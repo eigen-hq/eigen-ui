@@ -77,7 +77,7 @@ function take(el: HTMLElement, about: Element = el) {
   // News that just came up in it is what one waits for: once, as the name.
   const came = box && !named && Date.now() - lately < 1000 && (fresh.el ? el.contains(fresh.el) : words(el).includes(fresh.text)) ? fresh.text : "";
   if (came) clearTimeout(again);
-  const text = came || (!box || el.matches("main, h1") ? "" : gist(about).length <= 160 ? gist(about) : gist(el));
+  const text = came || (!box || el.matches("main, h1") ? "" : gist(words(about).length <= 160 ? about : el));
   if (text && !named) {
     // A name belongs to something, and these are nothing yet.
     const role = !el.hasAttribute("role") && el.matches("div, span, p, b, strong, small");

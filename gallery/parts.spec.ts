@@ -95,6 +95,9 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(line).toHaveText("Saved");
   await expect(corner).not.toHaveAttribute("aria-label");
+  // In a long list a line that is a button itself says its own words, not the list's titles.
+  await page.getByRole("button", { name: "End it", exact: true }).press("Enter");
+  await expect(place).toHaveAccessibleName("Every Sunday flour. Ended. Undo");
   // Gone without anything in its place: the box around it has the keyboard.
   await page.getByRole("button", { name: "Throw away Spelt" }).press("Enter");
   await expect(page.getByRole("list", { name: "Breads" })).toBeFocused();
