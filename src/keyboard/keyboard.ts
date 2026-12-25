@@ -2,7 +2,8 @@
 // place: what opens takes the keyboard and gives it back, a menu and a choice
 // are walked with the arrow keys, and what happens without a new page is said.
 
-const CAN = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable], [tabindex]';
+const PRESS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable]';
+const CAN = `${PRESS}, [tabindex]`;
 const stops = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(CAN)].filter((x) => x.tabIndex >= 0 && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]"));
 /** Which button opened the menu something was picked in: the menu is gone by then. */
 const opener = new WeakMap<Element, Element>();
@@ -45,7 +46,7 @@ export function arrived(el: HTMLElement) {
 }
 /** The keyboard goes there. A box that is no button says what stands in it, such as "Done": some screen readers only name it. */
 function take(el: HTMLElement, about: Element = el) {
-  const box = !el.matches(CAN);
+  const box = el.tabIndex < 0 && !el.matches(PRESS);
   if (box) el.tabIndex = -1;
   el.focus({ preventScroll: true });
   const text = !box ? "" : words(about).length <= 160 ? words(about) : words(el);
@@ -53,13 +54,19 @@ function take(el: HTMLElement, about: Element = el) {
   if (text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
 }
 const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
-const words = (el: Element) => (el instanceof HTMLElement ? el.innerText.replace(/\s+/g, " ").trim() : "");
-/** Whether it holds more than ways on: "Yes" and "No" alone do not say what they are about. */
-function tells(el: Element) {
-  const all = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  while (all.nextNode()) if (all.currentNode.nodeValue!.trim() && !all.currentNode.parentElement!.closest("a, button, .vh, [aria-hidden=true]")) return !!words(el);
-  return false;
+/** What a screen reader finds there, a longer text only as far as it takes to know that it is long. */
+function words(el: Element, all = true) {
+  const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let out = "";
+  while (out.length < 400 && texts.nextNode()) {
+    const text = texts.currentNode.nodeValue!.trim(), at = texts.currentNode.parentElement!;
+    if (text && !at.closest(all ? HIDDEN : `${HIDDEN}, a, button, .vh`) && at.checkVisibility({ visibilityProperty: true })) out += ` ${text}`;
+  }
+  return out.replace(/\s+/g, " ").replace(/ (?=[.,:;!?)])/g, "").trim();
 }
+const HIDDEN = "[aria-hidden=true], script, style";
+/** Whether it holds more than ways on: "Yes" and "No" alone do not say what they are about. */
+const tells = (el: Element) => !!words(el, false);
 
 /** Svelte action for what comes and goes by itself, such as a note with "Undo" in it: the keyboard goes back to where it was before. */
 export function lends(el: HTMLElement) {
@@ -86,6 +93,9 @@ let look: ReturnType<typeof setTimeout> | undefined;
 let busy: HTMLElement | undefined;
 new MutationObserver((all) => {
   for (const m of all) {
+    // A live region that got words speaks for itself.
+    const region = m.addedNodes.length && m.target instanceof Element && m.target.closest(LIVE);
+    if (region && region !== said) lately = Date.now();
     for (const x of m.addedNodes) x instanceof HTMLElement && news(x);
     // Moved to another place of a list: a browser takes that for gone.
     if (path[0]?.isConnected && nobody() && [...m.addedNodes].some((x) => x.contains(path[0]!))) (path[0] as HTMLElement).focus({ preventScroll: true });

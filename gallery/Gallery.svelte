@@ -53,8 +53,9 @@
       {#if done}<span use:arrived>Done</span>{:else}<button class="b" onclick={() => (done = true)}>Do it</button>{/if}
     </p>
     <p class="row"><button class="b" onclick={() => (sent = !sent)}>Send it</button>{#if sent}<span role="status">It went to the mill.</span>{/if}</p>
-    <div class="row" role="group" aria-label="Flour"><span>{ordered ? "It is on its way." : "Order more?"}</span><span>{#if !ordered}<button class="b" onclick={() => (ordered = true)}>Yes</button>{/if}<button class="b">Details</button></span></div>
+    <div class="row" role="group" aria-label="Flour"><span>{ordered ? "It is on its way." : "Order more?"}</span><span>{#if ordered}<button class="b" onclick={() => (ordered = false)}>Stop it</button>{:else}<button class="b" onclick={() => (ordered = true)}>Yes</button>{/if}<button class="b">Details</button></span></div>
     <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
+    <p role="status">{#if left.length < 2}<span>Spelt is gone.</span>{/if}</p>
     <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
     <p><button class="b" disabled={saves} onclick={() => ((saves = true), setTimeout(() => (saves = false), 120))}>Keep it</button></p>
     <p>{#each order as x (x)}<button class="b q" onclick={() => (order = [...order.filter((y) => y !== x), x])}>{x} to the end</button>{/each}</p>

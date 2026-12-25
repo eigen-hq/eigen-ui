@@ -73,18 +73,25 @@ test("what opens keeps the keyboard and gives it back, through a menu too", asyn
 
 test("what a press replaces keeps the keyboard, and what nobody sees is said", async ({ page }) => {
   await page.goto("/");
+  const line = page.locator("body > [role=status]");
   await page.getByRole("button", { name: "Do it" }).press("Enter");
   expect(await on(page)).toBe("Done");
-  await expect(page.getByRole("status")).toHaveText("Done");
+  await expect(line).toHaveText("Done");
   // The corner the button stood in has another button: the keyboard is there, and the row says the answer.
   await page.getByRole("button", { name: "Yes" }).press("Enter");
   await expect(page.getByRole("group", { name: "Flour" }).locator("span").last()).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("It is on its way. Details");
+  await expect(line).toHaveText("It is on its way. Stop it Details");
+  // The same place a second time.
+  await page.getByRole("button", { name: "Stop it" }).press("Enter");
+  await expect(line).toHaveText("Order more? Yes Details");
   await page.getByRole("button", { name: "Save" }).press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Saved");
+  await expect(line).toHaveText("Saved");
   // Gone without anything in its place: the box around it has the keyboard.
   await page.getByRole("button", { name: "Throw away Spelt" }).press("Enter");
   await expect(page.getByRole("list", { name: "Breads" })).toBeFocused();
+  // What the page says in a line of its own is not talked over.
+  await page.waitForTimeout(200);
+  await expect(line).toHaveText("Saved");
   // A note that goes gives it back.
   const lock = page.getByRole("button", { name: "Lock" });
   await lock.press("Enter");
@@ -102,7 +109,7 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await expect(first).toBeFocused();
   // Another page is said, and the keyboard is on it.
   await page.getByRole("button", { name: "Next page" }).press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Another page");
+  await expect(line).toHaveText("Another page");
   await expect(page.getByRole("main")).toBeFocused();
 });
 
