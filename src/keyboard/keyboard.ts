@@ -44,15 +44,14 @@ export function arrived(el: HTMLElement) {
   take(el);
 }
 /** The keyboard goes there. A box that is no button says what stands in it, such as "Done": some screen readers only name it. */
-function take(el: HTMLElement) {
+function take(el: HTMLElement, about: Element = el) {
   const box = !el.matches(CAN);
   if (box) el.tabIndex = -1;
   el.focus({ preventScroll: true });
-  const text = box && tells(el) ? words(el) : "";
+  const text = !box ? "" : words(about).length <= 160 ? words(about) : words(el);
   // A whole section is no answer, a live region speaks for itself, and the page may have said it better.
-  if (text && text.length <= 160 && !el.closest(LIVE) && !el.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
+  if (text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
 }
-const NAMED = "[aria-label], [aria-labelledby]";
 const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
 const words = (el: Element) => (el instanceof HTMLElement ? el.innerText.replace(/\s+/g, " ").trim() : "");
 /** Whether it holds more than ways on: "Yes" and "No" alone do not say what they are about. */
@@ -101,10 +100,11 @@ new MutationObserver((all) => {
   look = setTimeout(() => {
     look = undefined;
     if (!gone()) return;
-    // The corner of a row where the button stood is no place to be: the row is, with the answer in it.
-    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && (tells(x) || (x.matches(NAMED) && words(x))));
+    // An emptied corner of a row is no place to be: the row is. What is read out says what it is about.
+    const here = path.filter((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && words(x));
+    const near = here[0];
     const to = near && near !== document.body && near !== document.documentElement ? near : document.querySelector("main[tabindex]");
-    if (to instanceof HTMLElement) take(to);
+    if (to instanceof HTMLElement) take(to, here.find(tells));
   }, 50);
 }).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
 
@@ -217,7 +217,7 @@ function news(added: HTMLElement) {
   const live = el.getAttribute("aria-live");
   el.setAttribute("aria-live", "off");
   setTimeout(() => (live ? el.setAttribute("aria-live", live) : el.removeAttribute("aria-live")), 500);
-  tell(text);
+  say(text);
 }
 function tell(text: string) {
   said.textContent = "";
