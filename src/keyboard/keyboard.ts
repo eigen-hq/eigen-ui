@@ -4,7 +4,17 @@
 
 const PRESS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable]';
 const CAN = `${PRESS}, [tabindex]`;
-const stops = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(CAN)].filter((x) => x.tabIndex >= 0 && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]"));
+const stops = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(CAN)].filter((x) => x.tabIndex >= 0 && seen(x));
+const seen = (x: Element) => x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]");
+/** Where a page begins: at its heading, and while it has none at itself. Some screen readers read out everything in a page that gets the keyboard. */
+function top() {
+  const page = document.querySelector<HTMLElement>("main[tabindex]");
+  const head = [...(page?.querySelectorAll<HTMLElement>("h1") ?? [])].find((x) => !x.closest("[aria-busy=true]") && seen(x));
+  if (head && head.tabIndex < 0) head.tabIndex = -1;
+  return head ?? page;
+}
+/** The way past what stands before every page: the keyboard goes to where the page begins. */
+export const skip = () => top()?.focus();
 /** Which button opened the menu something was picked in: the menu is gone by then. */
 const opener = new WeakMap<Element, Element>();
 
@@ -12,7 +22,7 @@ function giveBack(box: HTMLElement, from: Element | null) {
   // Someone who went on elsewhere meanwhile stays there.
   const at = document.activeElement;
   if (at && at !== document.body && !box.contains(at)) return;
-  const to = from?.isConnected && from !== document.body ? from : document.querySelector("main[tabindex]");
+  const to = from?.isConnected && from !== document.body ? from : top();
   if (to instanceof HTMLElement || to instanceof SVGElement) to.focus({ preventScroll: true });
 }
 
@@ -46,10 +56,12 @@ export function dialog(box: HTMLElement, loose = false) {
   return { destroy: () => giveBack(box, from) };
 }
 
-/** Svelte action: what took the place of the button just pressed takes the keyboard and is read out. */
+/** Svelte action: what took the place of the button just pressed takes the keyboard and is read out; a form does at its first field. */
 export function arrived(el: HTMLElement) {
   if (!gone()) return;
-  next ??= el;
+  const field = el.matches("form") ? stops(el)[0] : undefined;
+  const picked = field?.matches("[type=radio]") && [...el.querySelectorAll<HTMLInputElement>("[type=radio]:checked")].find((x) => x.name === (field as HTMLInputElement).name);
+  next ??= picked || field || el;
   soon();
 }
 /**
@@ -61,7 +73,7 @@ export function arrived(el: HTMLElement) {
 function take(el: HTMLElement, about: Element = el) {
   const box = el.tabIndex < 0 && !el.matches(PRESS);
   if (box) el.tabIndex = -1;
-  const text = !box || el.matches("main") ? "" : words(about).length <= 160 ? words(about) : words(el);
+  const text = !box || el.matches("main, h1") ? "" : words(about).length <= 160 ? words(about) : words(el);
   const named = el.matches("[aria-label], [aria-labelledby]");
   if (text && !named) {
     // A name belongs to something, and these are nothing yet.
@@ -153,8 +165,8 @@ function soon() {
     if (!gone()) return;
     if (to?.isConnected) return take(to);
     // An emptied corner of a row is no place to be: the row is. What is read out says what it is about.
-    const here = path.filter((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && words(x));
-    const near = here[0] && here[0] !== document.body && here[0] !== document.documentElement ? here[0] : document.querySelector("main[tabindex]");
+    const here = path.filter((x) => x.isConnected && seen(x) && words(x));
+    const near = here[0] && !here[0].matches("main, body, html") ? here[0] : top();
     if (near instanceof HTMLElement) take(near, here.find(tells));
   }, 50);
 }
@@ -262,15 +274,25 @@ export function say(text: string) {
 // paragraphs and read its buttons along: it goes the same way, and always.
 const NEWS = "[role=status], [aria-live=polite]", WRONG = "[role=alert]";
 function news(added: HTMLElement) {
+  const all = [added, ...added.querySelectorAll<HTMLElement>(`${NEWS}, ${WRONG}`)].filter((x) => x.matches(`${NEWS}, ${WRONG}`) && x !== said && x.ariaBusy !== "true" && !x.parentElement?.closest(LIVE));
+  if (!all.length) return;
   // A whole page that comes brings its own lines along: they are no news.
-  const el = added.matches(`${NEWS}, ${WRONG}`) ? added : (added.querySelector<HTMLElement>(WRONG) ?? ((added.textContent?.length ?? 0) <= 240 ? added.querySelector<HTMLElement>(NEWS) : null));
-  if (!el || el === said || el.ariaBusy === "true" || el.parentElement?.closest(LIVE) || (!el.matches(WRONG) && Date.now() - lately < 1000)) return;
+  const page = !added.matches(`${NEWS}, ${WRONG}`) && (added.textContent?.length ?? 0) > 240;
+  const el = all.find((x) => x.matches(WRONG)) ?? (page ? undefined : all[0]);
+  if (page) all.forEach(hush);
+  if (!el || (!el.matches(WRONG) && Date.now() - lately < 1000)) return;
   const text = el.getAttribute("aria-label") || words(el, `${HIDDEN}, button, a.b`);
   if (!text || text.length >= LONG) return;
-  const live = el.getAttribute("aria-live");
-  el.setAttribute("aria-live", "off");
-  setTimeout(() => (live ? el.setAttribute("aria-live", live) : el.removeAttribute("aria-live")), 500);
+  hush(el);
   say(text);
+}
+/** It holds its tongue while it comes in, and speaks when it changes later. */
+function hush(el: HTMLElement) {
+  if (el.dataset.hush) return;
+  const live = el.getAttribute("aria-live");
+  el.dataset.hush = "yes";
+  el.setAttribute("aria-live", "off");
+  setTimeout(() => (delete el.dataset.hush, live ? el.setAttribute("aria-live", live) : el.removeAttribute("aria-live")), 500);
 }
 function tell(text: string) {
   said.textContent = "";
@@ -278,13 +300,13 @@ function tell(text: string) {
   // The same words twice are news only once they were gone.
   again = setTimeout(() => (said.textContent = text), 60);
 }
-/** After a page turned without the browser loading one: a screen reader says which, and the keyboard goes on from there if what had it is gone or out of reach. */
+/** After a page turned without the browser loading one: a screen reader says which, and the keyboard goes on from its heading if what had it is gone or out of reach. */
 export function turned(title = document.title) {
   // What became inert loses the keyboard only once the page is drawn.
   requestAnimationFrame(() =>
     setTimeout(() => {
       const at = document.activeElement;
-      if (!at || at === document.body || at.closest("[inert]")) document.querySelector<HTMLElement>("main[tabindex]")?.focus({ preventScroll: true });
+      if (!at || at === document.body || at.closest("[inert]")) top()?.focus({ preventScroll: true });
     }),
   );
   say(title);
