@@ -5,7 +5,7 @@
   import { brands, files, logo } from "../src/app/logos.js";
   import Icon from "../src/icon/Icon.svelte";
   import { icons, type IconName } from "../src/icon/icons.js";
-  import { arrived, dialog, menu, say } from "../src/keyboard/keyboard.js";
+  import { arrived, dialog, lends, menu, say, turned } from "../src/keyboard/keyboard.js";
   import Mark from "../src/mark/Mark.svelte";
   import { MOODS, type Mood } from "../src/mascot/mascot.js";
   import Mascot from "../src/mascot/Mascot.svelte";
@@ -13,6 +13,7 @@
   import { theme } from "../src/theme/theme.svelte.js";
 
   let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false);
+  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false);
   const close = () => (list = false);
 </script>
 
@@ -51,6 +52,9 @@
       <button class="b" onclick={() => say("Saved")}>Save</button>
       {#if done}<span use:arrived>Done</span>{:else}<button class="b" onclick={() => (done = true)}>Do it</button>{/if}
     </p>
+    <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
+    <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
+    <p inert={away}><button class="b" onclick={() => ((away = true), turned("Another page"))}>Next page</button></p>
     {#if list}
       <div class="menu" role="menu" tabindex="-1" aria-label="More" use:menu={close}>
         {#each ["Rename", "Move", "Remove"] as x (x)}<button role="menuitem" onclick={() => (close(), x === "Move" && (sheet = true))}>{x}</button>{/each}
@@ -84,7 +88,6 @@
     margin: 0 auto;
     padding: var(--s8) var(--s4);
     background: var(--bg-page);
-    outline: 0;
   }
   section {
     display: grid;

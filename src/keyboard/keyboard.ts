@@ -38,12 +38,45 @@ export function dialog(box: HTMLElement, loose = false) {
   return { destroy: () => giveBack(box, from) };
 }
 
-/** Svelte action: what took the place of the button just pressed takes the keyboard too, so it is not thrown back to the top of the page. */
+/** Svelte action: what took the place of the button just pressed takes the keyboard and is read out. */
 export function arrived(el: HTMLElement) {
-  if (document.activeElement !== document.body) return;
-  el.tabIndex = -1;
+  if (!gone()) return;
+  if (!el.matches(CAN)) el.tabIndex = -1;
   el.focus({ preventScroll: true });
 }
+
+/** Svelte action for what comes and goes by itself, such as a note with "Undo" in it: the keyboard goes back to where it was before. */
+export function lends(el: HTMLElement) {
+  let from: Element | null = null;
+  const came = (e: FocusEvent) => el.contains(e.relatedTarget as Node | null) || (from = e.relatedTarget as Element | null);
+  el.addEventListener("focusin", came);
+  return { destroy: () => void (el.contains(document.activeElement) || gone(el) ? giveBack(el, from) : undefined) };
+}
+
+/* ---- What had the keyboard is gone ---- */
+
+// Holds for the whole page once this file is loaded. A browser throws the
+// keyboard back to the top when the button that has it goes; a screen reader
+// starts over with the page. Here it stays in the nearest box that is left.
+let path: Element[] = [];
+const gone = (box?: Element) => !!path[0] && !path[0].isConnected && (!box || path.includes(box)) && (!document.activeElement || document.activeElement === document.body);
+addEventListener("focusin", (e) => (path = e.composedPath().filter((x) => x instanceof Element)), true);
+// Pressing where nothing can be pressed puts it down on purpose.
+addEventListener("pointerdown", (e) => e.composedPath().some((x) => x instanceof Element && x.matches(CAN)) || (path = []), true);
+let look: ReturnType<typeof setTimeout> | undefined;
+new MutationObserver(() => {
+  if (look || !gone()) return;
+  // First whoever took it away may put the keyboard somewhere better.
+  look = setTimeout(() => {
+    look = undefined;
+    if (!gone()) return;
+    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]"));
+    const to = near && near !== document.body && near !== document.documentElement ? near : document.querySelector("main[tabindex]");
+    if (!(to instanceof HTMLElement)) return;
+    if (!to.matches(CAN)) to.tabIndex = -1;
+    to.focus({ preventScroll: true });
+  }, 50);
+}).observe(document, { childList: true, subtree: true });
 
 /**
  * Svelte action for a role="menu" with its role="menuitem"s, on the list while
@@ -143,8 +176,14 @@ export function say(text: string) {
   // The same words twice are news only once they were gone.
   again = setTimeout(() => (said.textContent = text), 60);
 }
-/** After a page turned without the browser loading one: a screen reader says which, and the keyboard goes on from there if what had it is gone. */
+/** After a page turned without the browser loading one: a screen reader says which, and the keyboard goes on from there if what had it is gone or out of reach. */
 export function turned(title = document.title) {
-  if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>("main[tabindex]")?.focus({ preventScroll: true });
+  // What became inert loses the keyboard only once the page is drawn.
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body || at.closest("[inert]")) document.querySelector<HTMLElement>("main[tabindex]")?.focus({ preventScroll: true });
+    }),
+  );
   say(title);
 }

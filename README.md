@@ -17,7 +17,7 @@ or a person's data.
 | `@cell/ui/Mark.svelte`, `@cell/ui/mark.svg` | The mark |
 | `@cell/ui/Mascot.svelte`, `@cell/ui/mascot` | The mark with a face, and its animation without a framework |
 | `@cell/ui/AppIcon.svelte`, `@cell/ui/logos` | An app's tile, and the logos of the apps people open |
-| `@cell/ui/keyboard` | What a keyboard and a screen reader expect. Loading it makes every `role="radiogroup"` and `role="tablist"` one stop for Tab, walked with the arrow keys. Actions: `dialog` (takes the keyboard and gives it back), `menu`, `arrived`. `say` speaks to a screen reader, `turned` after a page changed |
+| `@cell/ui/keyboard` | What a keyboard and a screen reader expect. Loading it makes every `role="radiogroup"` and `role="tablist"` one stop for Tab, walked with the arrow keys. When the button that has the keyboard goes, the keyboard stays in the nearest box that is left. Actions: `dialog` (takes the keyboard and gives it back), `menu`, `arrived` (what a press put there), `lends` (a note that goes by itself). `say` speaks to a screen reader, `turned` after a page changed |
 | `@cell/ui/a11y` | For tests only: what every interface is checked for against WCAG 2.2 AA |
 | `@cell/ui/newest` | Overlapping loads: only the newest answer counts, reloads run one at a time |
 | `@cell/ui/dictation`, `@cell/ui/qr` | Speech to WAV while it grows; QR codes |

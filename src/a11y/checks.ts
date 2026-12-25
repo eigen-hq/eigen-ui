@@ -136,16 +136,17 @@ export class Found {
 }
 
 /** Until nothing came or went in the page for a moment; a page that writes all the time is taken as it is. */
-export const calm = (page: Page) =>
+export const calm = (page: Page, quiet = 300) =>
   page.evaluate(
-    () =>
+    (quiet) =>
       new Promise<void>((done) => {
         const end = () => (watch.disconnect(), clearTimeout(soon), clearTimeout(late), done());
-        let soon = setTimeout(end, 300);
+        let soon = setTimeout(end, quiet);
         const late = setTimeout(end, 3000);
-        const watch = new MutationObserver(() => (clearTimeout(soon), (soon = setTimeout(end, 300))));
+        const watch = new MutationObserver(() => (clearTimeout(soon), (soon = setTimeout(end, quiet))));
         watch.observe(document, { childList: true, subtree: true, characterData: true });
       }),
+    quiet,
   );
 
 // The agent's face blinks now and then: no two pictures would be the same.
@@ -337,7 +338,7 @@ export async function fits(page: Page, found: Found, scope: string | undefined, 
 /** The names of what lies below the edge of its box already. */
 export const folded = async (page: Page, scope?: string): Promise<ReadonlySet<string>> => new Set((await clipped(page, scope)).filter((x) => x.below).map((x) => x.at.name));
 async function clipped(page: Page, scope: string | undefined) {
-  await calm(page);
+  await calm(page, 120);
   return page.evaluate((scope) => {
     const { name, example, inFrame, seen } = window.a11y, out = new Map<string, { at: At; below: boolean }>();
     const cut = (el: Element, r: DOMRect): "" | "cut" | "below" => {
@@ -562,7 +563,7 @@ export async function look(page: Page, found: Found, { scope, phone = false, lan
   await parts(page, found, scope, phone);
   await fields(page, found, scope, "dark");
   await page.emulateMedia({ colorScheme: "light" });
-  await calm(page);
+  await calm(page, 120);
   await checker(page, found, scope, "light", true);
   await fields(page, found, scope, "light");
   if (!phone) {
@@ -580,7 +581,7 @@ export async function look(page: Page, found: Found, { scope, phone = false, lan
   }
   await page.setViewportSize(size);
   if (tab) {
-    await calm(page);
+    await calm(page, 120);
     await walk(page, found);
   }
   await page.emulateMedia({ colorScheme: "dark" });

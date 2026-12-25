@@ -77,6 +77,26 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   expect(await on(page)).toBe("Done");
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Saved");
+  // Gone without anything in its place: the box around it has the keyboard.
+  await page.getByRole("button", { name: "Throw away Spelt" }).press("Enter");
+  await expect(page.getByRole("list", { name: "Breads" })).toBeFocused();
+  // A note that goes gives it back.
+  const lock = page.getByRole("button", { name: "Lock" });
+  await lock.press("Enter");
+  await press(page, "Tab", "Enter");
+  await expect(lock).toBeFocused();
+  // Another page is said, and the keyboard is on it.
+  await page.getByRole("button", { name: "Next page" }).press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Another page");
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("nothing takes the keyboard from who has not touched it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Do it" }).click();
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });
 
 test("a device with colors of its own still shows what is picked", async ({ page }) => {
