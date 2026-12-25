@@ -43,7 +43,7 @@ const OWN = {
   "mouse-only": ["serious", "Looks like something to press, but no key reaches it", "Make it a button or a link, so Tab reaches it and Enter presses it; if it does nothing, take the pointer cursor away (2.1.1)."],
   "hover-only": ["serious", "Shows only under a mouse pointer", "Show it on touch screens and when the keyboard reaches it: @media (hover: none) and :focus-within (2.1.1)."],
   "cut-off-narrow": ["serious", "Cut off on a narrow screen (320 pixels, or 400 % zoom)", "Let it wrap or shrink: min-width: 0, flex-wrap, overflow-wrap: anywhere (1.4.10)."],
-  "cut-off-large": ["serious", "Cut off with text at 200 %", "Let it wrap or grow instead of a fixed width (1.4.4)."],
+  "cut-off-large": ["serious", "Cut off or covered with larger text (150 % and 200 %)", "Let it wrap or grow instead of a fixed width (1.4.4)."],
   "cut-off-spacing": ["serious", "Cut off once a person gives text more room", "Let it wrap or grow: no fixed height, no fixed width around words (1.4.12)."],
   "field-unseen": ["serious", "One does not see where to fill in or what is switched", "Give it an edge of 3:1, var(--edge) of @cell/ui (1.4.11)."],
   "wrong-language": ["serious", "A screen reader reads it in the wrong language", "Set lang on the html element to the language of the words (3.1.1)."],
@@ -346,29 +346,35 @@ export async function parts(page: Page, found: Found, scope: string | undefined,
  * what is shortened with "..." on purpose, a row that scrolls such as tabs,
  * and what needs both directions (tables, code, drawings, and a plan that says
  * so: role=region with a name and tabindex=0, so the keyboard scrolls it). A line that lies
- * wholly below the edge of its box is a problem only if it showed before:
- * rest is what this said of the page as it was.
+ * wholly beyond the edge of its box, or under something else, is a problem
+ * only if it showed before: rest is what this said of the page as it was.
  */
 export async function fits(page: Page, found: Found, scope: string | undefined, rule: "cut-off-narrow" | "cut-off-large" | "cut-off-spacing", rest: ReadonlySet<string> = new Set()) {
-  for (const { at, below } of await clipped(page, scope)) if (!below || !rest.has(at.name)) found.add(rule, at);
+  for (const { at, gone } of await clipped(page, scope)) if (!gone || !rest.has(at.name)) found.add(rule, at);
 }
-/** The names of what lies below the edge of its box already. */
-export const folded = async (page: Page, scope?: string): Promise<ReadonlySet<string>> => new Set((await clipped(page, scope)).filter((x) => x.below).map((x) => x.at.name));
+/** The names of what lies beyond the edge of its box, or under something else, already. */
+export const folded = async (page: Page, scope?: string): Promise<ReadonlySet<string>> => new Set((await clipped(page, scope)).filter((x) => x.gone).map((x) => x.at.name));
 async function clipped(page: Page, scope: string | undefined) {
   await calm(page, 120);
   return page.evaluate((scope) => {
-    const { name, example, inFrame, seen } = window.a11y, out = new Map<string, { at: At; below: boolean }>();
-    const cut = (el: Element, r: DOMRect): "" | "cut" | "below" => {
+    const { name, example, inFrame, seen } = window.a11y, out = new Map<string, { at: At; gone: boolean }>();
+    const turns = document.documentElement.scrollHeight > innerHeight + 1;
+    const cut = (el: Element, r: DOMRect): "" | "cut" | "gone" => {
       let reached = false; // what lies further down in a box that scrolls is a turn of the wheel away
       for (let e: Element | null = el; e && e !== document.body && e.id !== "app"; e = e.parentElement) {
         const s = getComputedStyle(e), box = e.getBoundingClientRect();
+        // Above its box nothing leads to it, unless the box is scrolled down already.
+        if (!reached && s.overflowY !== "visible" && !e.scrollTop && r.top + r.height * 0.3 < box.top) return r.bottom > box.top + 2 ? "cut" : "gone";
         reached ||= /auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1;
-        if (!reached && /hidden|clip/.test(s.overflowY) && s.webkitLineClamp === "none" && r.bottom - r.height * 0.3 > box.bottom) return r.top < box.bottom - 2 ? "cut" : "below";
+        if (!reached && /hidden|clip/.test(s.overflowY) && s.webkitLineClamp === "none" && r.bottom - r.height * 0.3 > box.bottom) return r.top < box.bottom - 2 ? "cut" : "gone";
         if (s.overflowX === "visible" || (r.right <= box.right + 2 && r.left >= box.left - 2)) continue;
         if (s.textOverflow === "ellipsis") return "";
         return /auto|scroll/.test(s.overflowX) && e.clientHeight <= 120 ? "" : "cut";
       }
-      return r.right > innerWidth + 2 || r.left < -2 ? "cut" : "";
+      if (r.right > innerWidth + 2 || r.left < -2) return "cut";
+      // Something else lies on it, and no turn of the wheel brings it out.
+      const top = !reached && !turns && document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((e) => seen(e));
+      return top && !top.contains(el) && !el.contains(top) && !top.closest("label")?.contains(el) ? "gone" : "";
     };
     for (const el of document.querySelector(scope ?? "body")!.querySelectorAll("*")) {
       if (el.closest("[aria-hidden=true], [inert], .vh, table, pre, svg, [role=img], [role=region][aria-label][tabindex='0']") || !seen(el)) continue;
@@ -379,7 +385,7 @@ async function clipped(page: Page, scope: string | undefined) {
       });
       if (el.matches("button, a[href], input, select, textarea")) words.push(el.getBoundingClientRect());
       const how = words.filter((r) => r.width > 2).map((r) => cut(el, r));
-      if (how.some(Boolean)) out.set(name(el), { at: { name: name(el), example: example(el), frame: inFrame(el) }, below: !how.includes("cut") });
+      if (how.some(Boolean)) out.set(name(el), { at: { name: name(el), example: example(el), frame: inFrame(el) }, gone: !how.includes("cut") });
     }
     return [...out.values()];
   }, scope);
@@ -579,12 +585,20 @@ const ROOM = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important
 /** Larger letters, as set in the browser: every size of the type hangs on it (base.css), and so do the widths in em at which a page changes its layout. */
 async function letters(page: Page, times: number) {
   const browser = await page.context().newCDPSession(page).catch(() => undefined);
-  if (browser) await browser.send("Page.setFontSizes", { fontSizes: { standard: 16 * times, fixed: 13 * times } });
+  if (browser) await browser.send("Page.setFontSizes", { fontSizes: { standard: 16 * times, fixed: Math.round(13 * times) } });
   else await page.evaluate((x) => (document.documentElement.style.fontSize = x === 1 ? "" : `${x * 100}%`), times);
   // A script of the page that asks matchMedia hears of it only with the next change of the window.
   const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, height: size.height + 1 });
   await page.setViewportSize(size);
+}
+
+async function large(page: Page, found: Found, scope: string | undefined, rest: ReadonlySet<string>, ...sizes: number[]) {
+  for (const times of sizes) {
+    await letters(page, times);
+    await fits(page, found, scope, "cut-off-large", rest);
+  }
+  await letters(page, 1);
 }
 
 /** Everything these tests know, on a page that is open: both tones, narrow, with large text and more room in it, and by keyboard. */
@@ -612,13 +626,11 @@ export async function look(page: Page, found: Found, { scope, phone = false, lan
     await page.setViewportSize({ width: 320, height: 800 });
     await fits(page, found, scope, "cut-off-narrow", rest);
     await page.setViewportSize(size);
-    await letters(page, 2);
-    await fits(page, found, scope, "cut-off-large", rest);
-    await letters(page, 1);
+    await large(page, found, scope, rest, 1.5, 2);
     const room = await page.addStyleTag({ content: ROOM });
     await fits(page, found, scope, "cut-off-spacing", rest);
     await room.evaluate((e) => (e as Element).remove());
-  }
+  } else await large(page, found, scope, await folded(page, scope), 1.5);
   await page.setViewportSize(size);
   if (tab) {
     await calm(page, 120);

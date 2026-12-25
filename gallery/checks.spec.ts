@@ -17,6 +17,8 @@ const FAULTS: Record<string, { rules: string[]; html: string; lang?: string; mot
   "a thing only a mouse presses": { rules: ["mouse-only"], html: page('<div style="cursor:pointer">Open the order</div>') },
   "a width that cannot shrink": { rules: ["cut-off-narrow"], html: page('<p style="width:600px;overflow:hidden">Everything that was ordered last week is on its way to the people who wait for it</p>') },
   "a width that cannot grow": { rules: ["cut-off-large"], html: page('<p style="width:260px;overflow:hidden;white-space:nowrap;font-size:1rem;letter-spacing:0;word-spacing:0"><b>Ordered last week, on its way</b></p>') },
+  "a middle that grows out of reach": { rules: ["cut-off-large"], html: page('<div style="display:flex;flex-direction:column;justify-content:center;height:120px;overflow:auto"><p style="font-size:1rem;margin:0;width:260px">Ordered last week, on its way to the people who wait for it since yesterday</p></div>') },
+  "words that grow under others": { rules: ["cut-off-large"], html: page('<div style="position:relative;height:140px"><p style="font-size:1rem;margin:0;width:260px">Ordered last week, on its way to the people who wait for it</p><p style="position:absolute;top:80px;margin:0;width:260px;background:#fff">Three wait for you, and one more</p></div>') },
   "a height that cannot grow": { rules: ["cut-off-spacing"], html: page('<p style="width:260px;height:26px;overflow:hidden">Ordered last week, on its way</p>') },
   "a focus nobody sees": { rules: ["focus-unseen"], html: page("<button>Send</button>", "button { outline: 0 !important }") },
   "a stop off the screen": { rules: ["focus-hidden"], html: page('<button style="position:absolute;left:-500px">Send</button>') },
