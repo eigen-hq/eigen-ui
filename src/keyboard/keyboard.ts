@@ -8,7 +8,8 @@ const stops = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(CAN)].
 const seen = (x: Element) => x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]");
 /** Where a page begins: at its heading, and while it has none at itself. Some screen readers read out everything in a page that gets the keyboard. */
 function top() {
-  const page = document.querySelector<HTMLElement>("main[tabindex]");
+  const page = document.querySelector<HTMLElement>("main[tabindex]") ?? document.querySelector("main");
+  if (page && !page.hasAttribute("tabindex")) page.tabIndex = -1;
   const head = [...(page?.querySelectorAll<HTMLElement>("h1") ?? [])].find((x) => !x.closest("[aria-busy=true]") && seen(x));
   if (head && head.tabIndex < 0) head.tabIndex = -1;
   return head ?? page;
@@ -195,10 +196,43 @@ function soon() {
     if (to?.isConnected) return take(to);
     // An emptied corner of a row is no place to be: the row is. What is read out says what it is about.
     const here = path.filter((x) => x.isConnected && seen(x) && words(x));
-    const near = here[0] && !here[0].matches("main, body, html") ? here[0] : top();
+    const near = here[0] && !here[0].matches("main, body, html") && !here[0].querySelector("main") ? here[0] : top();
     if (near instanceof HTMLElement) take(near, here.find(tells));
   }, 50);
 }
+
+/* ---- The headline is the answer ---- */
+
+// "Next week" changes what stands at the top of the page and nothing near the
+// button: whoever pressed it without a mouse hears that, unless the page says
+// something itself or the keyboard goes on to another place.
+/** The headline of the page, and the small line above it that says whose or when. */
+const heads = () => {
+  const head = [...document.querySelectorAll("main h1")].find((x) => !x.closest(LIVE) && seen(x)), over = head?.previousElementSibling;
+  return [over?.matches("p, small") ? words(over) : "", head ? words(head) : ""];
+};
+let watch: ReturnType<typeof setInterval> | undefined;
+addEventListener(
+  "click",
+  (e) => {
+    clearInterval(watch);
+    const on = document.activeElement;
+    if (e.detail || !(e.target instanceof Element) || !on?.contains(e.target) || !on.closest("main")) return;
+    const was = heads(), page = location.pathname, since = Date.now();
+    if (!was[1]) return;
+    let now = was;
+    watch = setInterval(() => {
+      if (Date.now() - since > 4000 || lately > since || location.pathname !== page || document.activeElement !== on) return clearInterval(watch);
+      const before = now;
+      now = heads();
+      // While it loads there is none, or half of it.
+      if (!now[1] || now.join() !== before.join() || now.join() === was.join()) return;
+      clearInterval(watch);
+      say(brief(now.filter((x, i) => x && x !== was[i]).map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")));
+    }, 150);
+  },
+  true,
+);
 
 /**
  * Svelte action for a role="menu" with its role="menuitem"s, on the list while

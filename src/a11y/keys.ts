@@ -13,7 +13,8 @@ type Ears = { goal?: HTMLElement; was?: Element; said: number; mark: (el: Elemen
 /** What the page keeps for it: what is to be pressed, and how much was said. */
 function listen() {
   if ((window as { ears?: Ears }).ears) return;
-  const LIVE = "[role=status], [role=alert], [role=log], [aria-live=polite], [aria-live=assertive]";
+  // What has just come in holds its tongue for a moment (data-hush in keyboard.ts); a test is faster than that.
+  const LIVE = "[role=status], [role=alert], [role=log], [aria-live=polite], [aria-live=assertive], [data-hush]";
   const STOP = "a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1']), [role=option], [role^=menuitem]";
   // What is in use inside of a part that keeps its insides to itself (a shadow root).
   const inUse = (page = document) => {

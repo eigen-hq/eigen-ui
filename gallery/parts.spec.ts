@@ -175,6 +175,31 @@ test("what was written is sent, and one goes on in the emptied field", async ({ 
   await expect(field).not.toBeFocused();
 });
 
+test("a page that takes another one's place begins at its heading, with no line of its own for it", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const turn = document.createElement("button"), next = document.createElement("main");
+    turn.textContent = "Start";
+    next.innerHTML = "<button>Back</button><h1>Good morning</h1><p>Your time is running.</p>";
+    turn.onclick = () => document.querySelector("main")!.replaceWith(next);
+    document.querySelector("main")!.prepend(turn);
+  });
+  await page.getByRole("button", { name: "Start" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Good morning" })).toBeFocused();
+});
+
+test("what a press changes at the top of the page only is said", async ({ page }) => {
+  await page.goto("/");
+  const next = page.getByRole("button", { name: "Next week" }), heard = page.locator("body > [role=status].vh");
+  // With a mouse one sees it.
+  await next.click();
+  await expect(page.locator("h1")).toHaveText(/week 1/);
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(heard).toHaveText("Eigen UI, week 2.");
+  await expect(next).toBeFocused();
+});
+
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Do it" }).click();

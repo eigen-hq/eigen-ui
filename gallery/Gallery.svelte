@@ -13,14 +13,14 @@
   import { theme } from "../src/theme/theme.svelte.js";
 
   let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), ended = $state(false), broken = $state(false), moves = $state(false);
-  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), words = $state(""), tells = $state(false), order = $state(["Apple", "Pear", "Plum"]);
+  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), words = $state(""), tells = $state(false), order = $state(["Apple", "Pear", "Plum"]), week = $state(0), head = $state("");
   const close = () => (list = false);
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && (sheet = false)} />
 
 <main tabindex="-1">
-  <h1><Mark size={28} /> Eigen UI</h1>
+  <h1><Mark size={28} /> Eigen UI{head}</h1>
   <p class="mute">The look, the parts and what a keyboard does, as the interfaces have them.</p>
 
   <section aria-labelledby="look">
@@ -66,6 +66,7 @@
     <p><button class="b" disabled={saves} onclick={() => ((saves = true), setTimeout(() => (saves = false), 120))}>Keep it</button></p>
     <form class="row" onsubmit={(e) => (e.preventDefault(), (tells = true), setTimeout(() => ((tells = false), (words = "")), 120))}><label>For the baker <input bind:value={words} /></label><button class="b" disabled={tells || !words}>Tell him</button></form>
     <p>{#each order as x (x)}<button class="b q" onclick={() => (order = [...order.filter((y) => y !== x), x])}>{x} to the end</button>{/each}</p>
+    <p class="row"><button class="b" onclick={() => (week++, setTimeout(() => (head = `, week ${week}`), 300))}>Next week</button></p>
     <p inert={away}><button class="b" onclick={() => ((away = true), turned("Another page"))}>Next page</button></p>
     {#if list}
       <div class="menu" role="menu" tabindex="-1" aria-label="More" use:menu={close}>
