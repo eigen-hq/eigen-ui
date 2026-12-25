@@ -194,11 +194,25 @@ export async function checker(page: Page, found: Found, scope: string | undefine
     for (const n of v.nodes) {
       const selector = String(n.target[0]), color = v.id === "color-contrast";
       if (color && (await page.locator(selector).first().evaluate((e, logo) => !!e.closest(logo), LOGO))) continue;
+      if (v.id === "label-content-name-mismatch" && (await sayable(page, selector))) continue;
       const at = await where(page, selector);
       found.add(v.id, color ? { ...at, name: `${tone}: ${at.name}` } : at, { serious: MILD[v.id] ?? v.impact ?? "serious", problem: AXE[v.id] ?? v.help, fix: color ? pale(n.any[0]?.data?.contrastRatio, n.any[0]?.data?.expectedContrastRatio) : `${n.any[0]?.message ?? n.all[0]?.message ?? n.none[0]?.message ?? v.help}. ${v.helpUrl.split("?")[0]}` });
     }
   await contrast(page, found, tone, incomplete.filter((v) => v.id === "color-contrast").flatMap((v) => v.nodes.map((n) => String(n.target[0]))));
 }
+/** Whether the words one sees are in the name after all: axe also counts letters that are a picture (aria-hidden) and words cut short with "…". */
+const sayable = (page: Page, selector: string) =>
+  page.evaluate((s) => {
+    const el = document.querySelector(s), split = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}…]+/u).filter(Boolean);
+    if (!el?.hasAttribute("aria-label")) return false;
+    const name = split(el.getAttribute("aria-label")!), texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const hidden = texts.currentNode.parentElement!.closest("[aria-hidden=true]");
+      if (hidden && el.contains(hidden)) continue;
+      if (!split(texts.currentNode.textContent!).every((w) => (w.endsWith("…") ? name.some((n) => n.startsWith(w.slice(0, -1))) : name.includes(w)))) return false;
+    }
+    return true;
+  }, selector);
 const pale = (is?: number, needs?: number | string) => `Contrast is ${is ?? "too low"}, ${String(needs ?? 4.5).replace(":1", "")} is needed: a stronger ink (1.4.3).`;
 const where = (page: Page, selector: string) =>
   page.evaluate((s): At => {
@@ -374,22 +388,28 @@ async function clipped(page: Page, scope: string | undefined) {
 /** Where one fills in, ticks or switches is seen by itself: its edge or its ground stands out from what lies around it. */
 export async function fields(page: Page, found: Found, scope: string | undefined, tone: string) {
   const all = await page.evaluate((scope) => {
-    const { name, example, inFrame, seen } = window.a11y, out: { at: At; x: number; y: number; w: number; h: number }[] = [];
+    const { name, example, inFrame, seen } = window.a11y, out: { at: At; boxes: { x: number; y: number; w: number; h: number }[] }[] = [];
     const FIELD = "input:not([type=hidden], [type=range], [type=file], [type=color], [type=button], [type=submit]), textarea, select, [role=switch], [role=checkbox], [role=textbox]";
     for (const el of document.querySelector(scope ?? "body")!.querySelectorAll<HTMLElement>(FIELD)) {
       if (!seen(el) || el.matches(":disabled, [aria-disabled=true]") || el.closest("[inert], [aria-hidden=true]")) continue;
-      // The edge is often the box's around a field: the largest one that holds this field and nothing else to fill in, a row at most.
-      let box: Element = el;
-      for (let e = el.parentElement; e && e.querySelectorAll(FIELD).length === 1 && e.clientHeight <= el.clientHeight + 48 && !e.matches("main, section, article, fieldset"); e = e.parentElement) {
+      // The edge is its own or that of a box around it: one that holds this field and nothing else to fill in, a row at most, or the form it is.
+      const boxes: Element[] = [el];
+      for (let e = el.parentElement; e && e.querySelectorAll(FIELD).length === 1; e = e.parentElement) {
+        const form = e.matches("form, search, [role=search]") && e.clientHeight <= 320;
+        if (!form && (e.clientHeight > el.clientHeight + 48 || e.matches("main, section, article, fieldset"))) {
+          if (e.closest("form, search, [role=search]")) continue;
+          break;
+        }
         const s = getComputedStyle(e);
-        if (s.backgroundImage !== "none" || s.boxShadow !== "none" || s.borderTopWidth !== "0px" || !/transparent|rgba\(0, 0, 0, 0\)/.test(s.backgroundColor)) box = e;
+        if (s.backgroundImage !== "none" || s.boxShadow !== "none" || s.borderTopWidth !== "0px" || !/transparent|rgba\(0, 0, 0, 0\)/.test(s.backgroundColor)) boxes.push(e);
       }
-      const r = box.getBoundingClientRect();
-      if (r.top < 4 || r.left < 0 || r.bottom > innerHeight - 4 || r.right > innerWidth) continue;
-      // Something lies over it: then it is that which is looked at.
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (!hit || (!box.contains(hit) && !hit.contains(box))) continue;
-      out.push({ at: { name: name(el), example: example(el), frame: inFrame(el) }, x: r.left, y: r.top, w: r.width, h: r.height });
+      // Something lies over it, or it is not all in view: then this is not the moment to look at it.
+      const seenWhole = boxes.map((b) => ({ b, r: b.getBoundingClientRect() })).filter(({ b, r }) => {
+        if (r.top < 4 || r.left < 0 || r.bottom > innerHeight - 4 || r.right > innerWidth) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (b.contains(hit) || hit.contains(b));
+      });
+      if (seenWhole.length === boxes.length) out.push({ at: { name: name(el), example: example(el), frame: inFrame(el) }, boxes: seenWhole.map(({ r }) => ({ x: r.left, y: r.top, w: r.width, h: r.height })) });
     }
     return out;
   }, scope);
@@ -406,16 +426,17 @@ export async function fields(page: Page, found: Found, scope: string | undefined
         return 0.2126 * part(r!) + 0.7152 * part(gr!) + 0.0722 * part(b!);
       };
       const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      return all.map(({ x, y, w, h }) => {
+      const edge = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => {
         // From just outside to a little inside, on the upper and the lower edge at five places: the strongest step, and the usual one of them.
         const steps = [0.3, 0.4, 0.5, 0.6, 0.7].flatMap((k) =>
           [1, -1].map((to) => {
-            const px = x + w * k, edge = to === 1 ? y : y + h, out = light(px, edge - 3 * to);
-            return Math.max(...[-1, 0, 1, 2, 3].map((d) => ratio(out, light(px, edge + d * to))));
+            const px = x + w * k, at = to === 1 ? y : y + h, out = light(px, at - 3 * to);
+            return Math.max(...[-1, 0, 1, 2, 3].map((d) => ratio(out, light(px, at + d * to))));
           }),
         );
         return steps.sort((a, b) => a - b)[steps.length >> 1]!;
-      });
+      };
+      return all.map((f) => Math.max(...f.boxes.map(edge)));
     },
     { png, all },
   );
