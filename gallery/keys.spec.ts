@@ -47,4 +47,6 @@ test("it fails where the keyboard does not get to, is lost, or hears nothing", a
   await expect(page.getByText("Only for a mouse").click()).rejects.toThrow("the keyboard does not get to");
   await expect(page.getByRole("button", { name: "Mute" }).click()).rejects.toThrow("nothing is said");
   await expect(page.getByRole("button", { name: "Goes" }).click()).rejects.toThrow("the keyboard is lost");
+  // It waits for what is to come as long as the test says.
+  await expect(page.getByRole("button", { name: "Never there" }).click({ timeout: 100 })).rejects.toThrow("100ms");
 });
