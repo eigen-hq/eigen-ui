@@ -41,9 +41,19 @@ export function dialog(box: HTMLElement, loose = false) {
 /** Svelte action: what took the place of the button just pressed takes the keyboard and is read out. */
 export function arrived(el: HTMLElement) {
   if (!gone()) return;
-  if (!el.matches(CAN)) el.tabIndex = -1;
-  el.focus({ preventScroll: true });
+  take(el);
 }
+/** The keyboard goes there. A box that is no button says what stands in it, such as "Done": some screen readers only name it. */
+function take(el: HTMLElement) {
+  const box = !el.matches(CAN);
+  if (box) el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+  const text = box ? words(el) : "";
+  // A whole section is no answer, a live region speaks for itself, and the page may have said it better.
+  if (text && text.length <= 160 && !el.closest(LIVE) && !el.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
+}
+const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
+const words = (el: Element) => (el instanceof HTMLElement ? el.innerText.replace(/\s+/g, " ").trim() : "");
 
 /** Svelte action for what comes and goes by itself, such as a note with "Undo" in it: the keyboard goes back to where it was before. */
 export function lends(el: HTMLElement) {
@@ -57,7 +67,8 @@ export function lends(el: HTMLElement) {
 
 // Holds for the whole page once this file is loaded. A browser throws the
 // keyboard back to the top when the button that has it goes; a screen reader
-// starts over with the page. Here it stays in the nearest box that is left.
+// starts over with the page. Here it stays in the nearest box that is left
+// and has something in it.
 let path: Element[] = [];
 const nobody = () => !document.activeElement || document.activeElement === document.body;
 const gone = (box?: Element) => !!path[0] && !path[0].isConnected && (!box || path.includes(box)) && nobody();
@@ -82,11 +93,10 @@ new MutationObserver((all) => {
   look = setTimeout(() => {
     look = undefined;
     if (!gone()) return;
-    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]"));
+    // An emptied corner of a row is no place to be: the row is, with the answer in it.
+    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && words(x));
     const to = near && near !== document.body && near !== document.documentElement ? near : document.querySelector("main[tabindex]");
-    if (!(to instanceof HTMLElement)) return;
-    if (!to.matches(CAN)) to.tabIndex = -1;
-    to.focus({ preventScroll: true });
+    if (to instanceof HTMLElement) take(to);
   }, 50);
 }).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
 
@@ -180,9 +190,13 @@ Object.assign(said.style, { position: "fixed", top: "0" });
 const stand = () => document.body.append(said);
 if (document.body) stand();
 else addEventListener("DOMContentLoaded", stand, { once: true });
-let again: ReturnType<typeof setTimeout> | undefined;
+let again: ReturnType<typeof setTimeout> | undefined, lately = 0;
 /** Says something to a screen reader that others see: a page that turned, an answer that came. What the page says in a live region of its own needs no second voice. */
 export function say(text: string) {
+  lately = Date.now();
+  tell(text);
+}
+function tell(text: string) {
   said.textContent = "";
   clearTimeout(again);
   // The same words twice are news only once they were gone.
