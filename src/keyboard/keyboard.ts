@@ -73,8 +73,11 @@ export function arrived(el: HTMLElement) {
 function take(el: HTMLElement, about: Element = el) {
   const box = el.tabIndex < 0 && !el.matches(PRESS);
   if (box) el.tabIndex = -1;
-  const text = !box || el.matches("main, h1") ? "" : words(about).length <= 160 ? words(about) : words(el);
   const named = el.matches("[aria-label], [aria-labelledby]");
+  // News that just came up in it is what one waits for: once, as the name.
+  const came = box && !named && fresh && el.contains(fresh.el) && Date.now() - lately < 1000 ? fresh.text : "";
+  if (came) clearTimeout(again);
+  const text = came || (!box || el.matches("main, h1") ? "" : gist(about).length <= 160 ? gist(about) : gist(el));
   if (text && !named) {
     // A name belongs to something, and these are nothing yet.
     const role = !el.hasAttribute("role") && el.matches("div, span, p, b, strong, small");
@@ -86,6 +89,8 @@ function take(el: HTMLElement, about: Element = el) {
   // A whole section is no answer, a live region speaks for itself, and the page may have said it better.
   if (named && text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
 }
+/** What it says, without the names of what one can press in it, which come up on the way on, and without a line of news, which speaks for itself; all of it when nothing else is in it. */
+const gist = (el: Element) => words(el, `${HIDDEN}, label, button, a.b, ${LIVE}`) || words(el, `${HIDDEN}, button, a.b`) || words(el);
 /** As many of its sentences as one listens to; the rest is there to read. */
 function brief(text: string) {
   if (text.length <= 160) return text;
@@ -262,9 +267,12 @@ const stand = () => document.body.append(said);
 if (document.body) stand();
 else addEventListener("DOMContentLoaded", stand, { once: true });
 let again: ReturnType<typeof setTimeout> | undefined, lately = 0;
+/** The line of news that is being said. */
+let fresh: { el: Element; text: string } | undefined;
 /** Says something to a screen reader that others see: a page that turned, an answer that came. What the page says in a live region of its own needs no second voice. */
 export function say(text: string) {
   lately = Date.now();
+  fresh = undefined;
   tell(text);
 }
 // A line of news (role="status") that comes with its words already in it is
@@ -285,6 +293,7 @@ function news(added: HTMLElement) {
   if (!text || text.length >= LONG) return;
   hush(el);
   say(text);
+  fresh = { el, text };
 }
 /** It holds its tongue while it comes in, and speaks when it changes later. */
 function hush(el: HTMLElement) {
@@ -307,6 +316,13 @@ export function turned(title = document.title) {
     setTimeout(() => {
       const at = document.activeElement;
       if (!at || at === document.body || at.closest("[inert]")) top()?.focus({ preventScroll: true });
+      // While it still loads the keyboard is on the page, and goes on to the heading once there is one.
+      const page = document.activeElement, until = Date.now() + 5000;
+      if (!page?.matches("main")) return;
+      const wait = setInterval(() => {
+        const head = document.activeElement === page && Date.now() < until ? top() : null;
+        if (head !== page) (clearInterval(wait), head?.focus({ preventScroll: true }));
+      }, 200);
     }),
   );
   say(title);
