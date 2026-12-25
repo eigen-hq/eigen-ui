@@ -163,9 +163,12 @@ export type Place = {
   /** Words of the headline that mean the page did not open. */
   failed?: RegExp;
 };
+/** Before the first page of a way through several: what look() needs is then on every one. */
+export const prepare = (page: Page) => page.addInitScript(helpers);
+
 /** Opens a page and waits until it says what it has to say. An empty page or the wrong one has no problems, so it is an error. */
 export async function visit(page: Page, place: Place) {
-  await page.addInitScript(helpers);
+  await prepare(page);
   // The tone follows the device, so a test can change it in place.
   await page.addInitScript(() => localStorage.getItem("cell.look") ?? localStorage.setItem("cell.look", JSON.stringify({ mode: "system" })));
   await page.emulateMedia({ colorScheme: "dark" });
@@ -176,7 +179,6 @@ export async function visit(page: Page, place: Place) {
   await page.waitForFunction(() => !document.querySelector("main [data-waiting]"), null, { timeout: 30_000 });
   const says = await headline.innerText();
   if (place.failed?.test(says)) throw new Error(`${place.path} says "${says}": the page did not open, so nothing is known about it`);
-  await page.addStyleTag({ content: EYES });
   await calm(page);
 }
 
@@ -567,6 +569,7 @@ async function letters(page: Page, times: number) {
 /** Everything these tests know, on a page that is open: both tones, narrow, with large text and more room in it, and by keyboard. */
 export async function look(page: Page, found: Found, { scope, phone = false, lang, tab = !scope, still: rests = !scope && !phone }: How = {}) {
   const size = page.viewportSize()!;
+  await page.addStyleTag({ content: EYES });
   if (rests) await still(page, found);
   if (lang) {
     const says = await page.evaluate(() => document.documentElement.lang);
