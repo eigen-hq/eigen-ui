@@ -76,10 +76,10 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.getByRole("button", { name: "Do it" }).press("Enter");
   expect(await on(page)).toBe("Done");
   await expect(page.getByRole("status")).toHaveText("Done");
-  // The corner the button stood in is empty: the row has the keyboard, and says the answer.
+  // The corner the button stood in only has other buttons: the row has the keyboard, and says the answer.
   await page.getByRole("button", { name: "Yes" }).press("Enter");
   await expect(page.getByRole("group", { name: "Flour" })).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("It is on its way.");
+  await expect(page.getByRole("status")).toHaveText("It is on its way. Details");
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Saved");
   // Gone without anything in its place: the box around it has the keyboard.
@@ -104,6 +104,15 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Another page");
   await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("a line of news is said once, however it came", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Send it" }).press("Enter");
+  const line = page.locator(".row [role=status]");
+  await expect(page.locator("body > [role=status]")).toHaveText("It went to the mill.");
+  // It holds its tongue itself, and speaks again when it changes later.
+  await expect(line).not.toHaveAttribute("aria-live");
 });
 
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {

@@ -48,12 +48,19 @@ function take(el: HTMLElement) {
   const box = !el.matches(CAN);
   if (box) el.tabIndex = -1;
   el.focus({ preventScroll: true });
-  const text = box ? words(el) : "";
+  const text = box && tells(el) ? words(el) : "";
   // A whole section is no answer, a live region speaks for itself, and the page may have said it better.
   if (text && text.length <= 160 && !el.closest(LIVE) && !el.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
 }
+const NAMED = "[aria-label], [aria-labelledby]";
 const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
 const words = (el: Element) => (el instanceof HTMLElement ? el.innerText.replace(/\s+/g, " ").trim() : "");
+/** Whether it holds more than ways on: "Yes" and "No" alone do not say what they are about. */
+function tells(el: Element) {
+  const all = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (all.nextNode()) if (all.currentNode.nodeValue!.trim() && !all.currentNode.parentElement!.closest("a, button, .vh, [aria-hidden=true]")) return !!words(el);
+  return false;
+}
 
 /** Svelte action for what comes and goes by itself, such as a note with "Undo" in it: the keyboard goes back to where it was before. */
 export function lends(el: HTMLElement) {
@@ -80,6 +87,7 @@ let look: ReturnType<typeof setTimeout> | undefined;
 let busy: HTMLElement | undefined;
 new MutationObserver((all) => {
   for (const m of all) {
+    for (const x of m.addedNodes) x instanceof HTMLElement && news(x);
     // Moved to another place of a list: a browser takes that for gone.
     if (path[0]?.isConnected && nobody() && [...m.addedNodes].some((x) => x.contains(path[0]!))) (path[0] as HTMLElement).focus({ preventScroll: true });
     if (m.type !== "attributes" || !(m.target instanceof HTMLElement)) continue;
@@ -93,8 +101,8 @@ new MutationObserver((all) => {
   look = setTimeout(() => {
     look = undefined;
     if (!gone()) return;
-    // An emptied corner of a row is no place to be: the row is, with the answer in it.
-    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && words(x));
+    // The corner of a row where the button stood is no place to be: the row is, with the answer in it.
+    const near = path.find((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && (tells(x) || (x.matches(NAMED) && words(x))));
     const to = near && near !== document.body && near !== document.documentElement ? near : document.querySelector("main[tabindex]");
     if (to instanceof HTMLElement) take(to);
   }, 50);
@@ -194,6 +202,21 @@ let again: ReturnType<typeof setTimeout> | undefined, lately = 0;
 /** Says something to a screen reader that others see: a page that turned, an answer that came. What the page says in a live region of its own needs no second voice. */
 export function say(text: string) {
   lately = Date.now();
+  tell(text);
+}
+// A line of news (role="status") that comes with its words already in it is
+// read by some screen readers only: they follow what stood there before. Here
+// each is said once, by the line above that always stands there.
+const NEWS = "[role=status], [aria-live=polite]";
+function news(added: HTMLElement) {
+  // A whole page that comes brings its own lines along: they are no news.
+  const el = added.matches(NEWS) ? added : (added.textContent?.length ?? 0) <= 240 ? added.querySelector<HTMLElement>(NEWS) : null;
+  if (!el || el === said || el.ariaBusy === "true" || el.parentElement?.closest(LIVE) || Date.now() - lately < 1000) return;
+  const text = el.getAttribute("aria-label") || words(el);
+  if (!text || text.length > 300) return;
+  const live = el.getAttribute("aria-live");
+  el.setAttribute("aria-live", "off");
+  setTimeout(() => (live ? el.setAttribute("aria-live", live) : el.removeAttribute("aria-live")), 500);
   tell(text);
 }
 function tell(text: string) {
