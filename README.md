@@ -57,7 +57,7 @@ It needs `@playwright/test` and `@axe-core/playwright` as development dependenci
 Each release carries the package as a file. No registry and no account is needed:
 
 ```
-npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.4.9/cell-ui-0.4.9.tgz
+npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.4.10/cell-ui-0.4.10.tgz
 ```
 
 ## Work on it
