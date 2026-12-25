@@ -13,7 +13,7 @@
   import { theme } from "../src/theme/theme.svelte.js";
 
   let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false);
-  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false);
+  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), order = $state(["Apple", "Pear", "Plum"]);
   const close = () => (list = false);
 </script>
 
@@ -55,6 +55,7 @@
     <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
     <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
     <p><button class="b" disabled={saves} onclick={() => ((saves = true), setTimeout(() => (saves = false), 120))}>Keep it</button></p>
+    <p>{#each order as x (x)}<button class="b q" onclick={() => (order = [...order.filter((y) => y !== x), x])}>{x} to the end</button>{/each}</p>
     <p inert={away}><button class="b" onclick={() => ((away = true), turned("Another page"))}>Next page</button></p>
     {#if list}
       <div class="menu" role="menu" tabindex="-1" aria-label="More" use:menu={close}>
