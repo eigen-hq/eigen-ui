@@ -12,6 +12,7 @@ const FAULTS: Record<string, { rules: string[]; html: string; lang?: string; mot
   "a pale text over a picture": { rules: ["color-contrast"], html: page('<div style="padding:20px;background:linear-gradient(#fff,#eee)"><p style="color:#aaa">Three wait</p></div>') },
   "a field nobody sees": { rules: ["field-unseen"], html: page('<label>Name <input style="border:0;background:#f4f4f4"></label>') },
   "a switch nobody sees": { rules: ["field-unseen"], html: page('<button role="switch" aria-checked="false" aria-label="On" style="border:0;border-radius:99px;width:44px;background:#e4e4e4"></button>') },
+  "a name without the words one sees": { rules: ["label-content-name-mismatch"], html: page('<button aria-label="Go on">Send</button>') },
   "a picture without words": { rules: ["picture-words"], html: page("<div><canvas width=100 height=100></canvas></div>") },
   "a thing only a mouse presses": { rules: ["mouse-only"], html: page('<div style="cursor:pointer">Open the order</div>') },
   "a width that cannot shrink": { rules: ["cut-off-narrow"], html: page('<p style="width:600px;overflow:hidden">Everything that was ordered last week is on its way to the people who wait for it</p>') },
@@ -39,6 +40,16 @@ test("quiet: a page in order", async ({ page: tab }) => {
   const edge = "border:1px solid #767676;background:#fff";
   await visit(tab, { name: "Test", path: "/test", html: page(`<nav aria-label="Main"><a href="#a">Home</a></nav><h2 id="a">Open</h2><p>Three wait for you, and one is on its way since yesterday.</p><label>Name <input style="${edge}"></label> <label>Day <input type="date" style="${edge}"></label> <button>Send</button><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">A long name that is shortened on purpose, as the whole of it is on its own page and nobody needs it here in the list</p>`) });
   await calm(tab);
+  await look(tab, found, { lang: "en" });
+  expect(found.list()).toEqual([]);
+});
+
+test("quiet: an edge around the form, a letter that is a picture, a name cut short", async ({ page: tab }) => {
+  const found = new Found("Test");
+  const edge = "border:1px solid #767676";
+  await visit(tab, { name: "Test", path: "/test", html: page(`<form style="${edge};padding:12px"><input aria-label="What do you need?" style="border:0;height:30px"><p>Invoices, expenses and everything else an office needs on an ordinary day, or simply say it in words of your own.</p><p>Nobody does this yet.</p></form>
+    <p></p><label style="display:block;padding:8px;background:#f4f4f4">Key <input style="${edge};background:#fff"></label>
+    <p></p><button aria-label="Handbook, needs you"><span aria-hidden="true">H</span>Handbook</button> <button aria-label="Letters and receipts">Letters and rec&hellip;</button>`) });
   await look(tab, found, { lang: "en" });
   expect(found.list()).toEqual([]);
 });
