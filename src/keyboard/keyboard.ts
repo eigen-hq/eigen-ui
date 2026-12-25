@@ -154,12 +154,34 @@ new MutationObserver((all) => {
     if (path[0]?.isConnected && nobody() && [...m.addedNodes].some((x) => x.contains(path[0]!))) (path[0] as HTMLElement).focus({ preventScroll: true });
     if (m.type !== "attributes" || !(m.target instanceof HTMLElement)) continue;
     const off = m.target.matches(":disabled");
-    if (off && m.target === path[0]) busy = m.target;
+    if (off && m.target === path[0]) ((busy = m.target), setTimeout(goOn, 50));
     // It can be pressed again: whoever pressed it goes on from there.
     else if (!off && m.target === busy) (nobody() && path[0] === busy && busy.focus({ preventScroll: true }), (busy = undefined));
   }
   if (gone()) soon();
 }).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
+/** The fields with something in them, near a button that is pressed without a mouse. */
+let wrote: (HTMLInputElement | HTMLTextAreaElement)[] = [];
+const TEXT = 'textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"], [type="number"])';
+addEventListener(
+  "click",
+  (e) => {
+    const button = e.detail === 0 && e.target instanceof Element ? e.target.closest("button") : null;
+    let box: HTMLElement | null = button && (button.form ?? button.parentElement);
+    for (wrote = []; box && !wrote.length; box = box.parentElement) wrote = [...box.querySelectorAll<HTMLInputElement>(TEXT)].filter((x) => x.value);
+  },
+  true,
+);
+/**
+ * What was written is sent and its field empty again, and the button that sent
+ * it is off until there is more to say: whoever pressed it goes on in the field.
+ */
+function goOn() {
+  if (!busy?.isConnected || !busy.matches(":disabled") || !nobody() || !wrote.length) return;
+  const field = wrote.find((x) => !x.value && x.isConnected && !x.disabled && seen(x));
+  if (field) field.focus({ preventScroll: true });
+  else setTimeout(goOn, 200);
+}
 /**
  * First whoever took it away may put the keyboard somewhere better. The
  * moment is for screen readers, too: one that hears of the new place together
@@ -294,6 +316,8 @@ function news(added: HTMLElement) {
   const text = el.getAttribute("aria-label") || words(el, `${HIDDEN}, ${WAYS}`);
   if (!text || text.length >= LONG) return;
   hush(el);
+  // The same line again a moment later is another box that took the first one's place.
+  if (text === fresh.text && Date.now() - lately < 3000) return;
   say(text);
   fresh = { el, text };
 }

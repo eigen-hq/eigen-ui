@@ -160,6 +160,21 @@ test("a line of news is said once, however it came", async ({ page }) => {
   }
 });
 
+test("what was written is sent, and one goes on in the emptied field", async ({ page }) => {
+  await page.goto("/");
+  const field = page.getByRole("textbox", { name: "For the baker" }), send = page.getByRole("button", { name: "Tell him" });
+  await field.fill("Less salt");
+  await send.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  // On a phone the field would bring its keys along: a tap leaves things as they are.
+  await field.fill("More seeds");
+  await send.click();
+  await expect(field).toHaveValue("");
+  await page.waitForTimeout(400);
+  await expect(field).not.toBeFocused();
+});
+
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Do it" }).click();

@@ -50,6 +50,19 @@ expect(await audit(page, { name: "Orders", path: "/orders" }, { lang: "de" })).t
 expect(await audit(page, { name: "New order", path: "/orders" }, { phone: true, open: (p) => p.getByRole("button", { name: "New" }).click() })).toEqual([]);
 ```
 
+A page can hold and its way still end for the keyboard. The browser tests an interface has already go these ways, so
+they can go them without a mouse, too: each click becomes Tab, arrows and Enter, and a test fails where that does not
+lead there, where the keyboard is lost after a press, or where a press says nothing. Take `test` from a file of your own:
+
+```ts
+import { byKeys } from "@cell/ui/a11y";
+import { test as base } from "@playwright/test";
+
+export const test = base.extend<{ hands: void }>({
+  hands: [async ({ browser }, use) => (process.env.KEYS && (await byKeys(browser)), await use()), { auto: true }],
+}); // KEYS=1 npm run e2e
+```
+
 It needs `@playwright/test` and `@axe-core/playwright` as development dependencies.
 
 ## Use it
@@ -57,7 +70,7 @@ It needs `@playwright/test` and `@axe-core/playwright` as development dependenci
 Each release carries the package as a file. No registry and no account is needed:
 
 ```
-npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.4.18/cell-ui-0.4.18.tgz
+npm install https://github.com/eigen-hq/eigen-ui/releases/download/v0.4.19/cell-ui-0.4.19.tgz
 ```
 
 ## Work on it
