@@ -19,6 +19,8 @@ jobs:
           node-version: 26
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e
       - name: Release this version if it is new
         if: github.event_name == 'push'
         env:

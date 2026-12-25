@@ -1,0 +1,190 @@
+<script lang="ts">
+  // Everything the interfaces share, on one page: to look at while changing
+  // it, and for the accessibility tests beside it.
+  import AppIcon from "../src/app/AppIcon.svelte";
+  import { brands, files, logo } from "../src/app/logos.js";
+  import Icon from "../src/icon/Icon.svelte";
+  import { icons, type IconName } from "../src/icon/icons.js";
+  import { arrived, dialog, menu, say } from "../src/keyboard/keyboard.js";
+  import Mark from "../src/mark/Mark.svelte";
+  import { MOODS, type Mood } from "../src/mascot/mascot.js";
+  import Mascot from "../src/mascot/Mascot.svelte";
+  import { PRESETS } from "../src/theme/knobs.js";
+  import { theme } from "../src/theme/theme.svelte.js";
+
+  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false);
+  const close = () => (list = false);
+</script>
+
+<svelte:window onkeydown={(e) => e.key === "Escape" && (sheet = false)} />
+
+<main tabindex="-1">
+  <h1><Mark size={28} /> Eigen UI</h1>
+  <p class="mute">The look, the parts and what a keyboard does, as the interfaces have them.</p>
+
+  <section aria-labelledby="look">
+    <h2 id="look">Look</h2>
+    <div class="seg" role="radiogroup" aria-label="Light or dark">{#each ["dark", "light", "system"] as const as m (m)}<button role="radio" aria-checked={theme.mode === m} onclick={() => theme.setMode(m)}>{m}</button>{/each}</div>
+    <div class="seg" role="radiogroup" aria-label="Look">{#each Object.keys(PRESETS) as p (p)}<button role="radio" aria-checked={theme.preset === p} onclick={() => theme.pick(p)}>{p}</button>{/each}</div>
+  </section>
+
+  <section aria-labelledby="words">
+    <h2 id="words">Words</h2>
+    {#each ["page", "card", "over"] as on (on)}
+      <p class={on}>
+        Text on the {on}, <span class="mute">gray</span>, <span class="ok">good</span>, <span class="warn">look at it</span>, <span class="bad">broken</span>, <a class="lk" href="#words">a link</a>,
+        <span class="agentv">the agent speaks</span> <span class="kbd">Ctrl K</span>
+      </p>
+    {/each}
+    <p class="tint ok">Good, on its own tint</p>
+    <p class="tint bad">Broken, on its own tint</p>
+    <p class="code mono"><span style:color="var(--color-code-comment)"># comment</span> <span style:color="var(--color-code-keyword)">keyword</span> <span style:color="var(--color-code-attr)">attr</span> <span style:color="var(--color-code-string)">string</span> <span style:color="var(--color-code-number)">42</span> <span style:color="var(--color-code-title)">title</span> <span style:color="var(--color-code-variable)">variable</span></p>
+    <p class="row">{#each ["", "warn", "bad", "agent"] as d (d)}<span class="dot {d}"></span>{d || "good"}{/each}</p>
+  </section>
+
+  <section aria-labelledby="press">
+    <h2 id="press">To press and fill in</h2>
+    <p class="row">
+      <button class="b p">Main</button><button class="b">Second</button><button class="b sm">Small</button><button class="b q">Quiet</button><button class="b" disabled>Not now</button><button class="b remove">Remove</button>
+      <button class="b" aria-haspopup="menu" aria-expanded={list} onclick={() => (list = !list)}>More</button>
+      <button class="b" onclick={() => (sheet = true)}>Open</button>
+      <button class="b" onclick={() => say("Saved")}>Save</button>
+      {#if done}<span use:arrived>Done</span>{:else}<button class="b" onclick={() => (done = true)}>Do it</button>{/if}
+    </p>
+    {#if list}
+      <div class="menu" role="menu" tabindex="-1" aria-label="More" use:menu={close}>
+        {#each ["Rename", "Move", "Remove"] as x (x)}<button role="menuitem" onclick={() => (close(), x === "Move" && (sheet = true))}>{x}</button>{/each}
+      </div>
+    {/if}
+    <label>Name <input placeholder="Such as Bakery" /></label>
+    <div class="seg" role="radiogroup" aria-label="When">{#each ["Morning", "Noon", "Evening"] as x (x)}<button role="radio" aria-checked={tone === x} onclick={() => (tone = x)}>{x}</button>{/each}</div>
+    <div class="seg" role="tablist" aria-label="Part">{#each ["One", "Two"] as x (x)}<button role="tab" id="tab-{x}" aria-controls="panel" aria-selected={tab === x} onclick={() => (tab = x)}>{x}</button>{/each}</div>
+    <div id="panel" role="tabpanel" aria-labelledby="tab-{tab}">Part {tab}</div>
+  </section>
+
+  <section aria-labelledby="pictures">
+    <h2 id="pictures">Pictures</h2>
+    <p class="row">{#each Object.keys(MOODS) as Mood[] as m (m)}<Mascot mood={m} size={48} label={m} />{/each}<Mascot size={48} ring /></p>
+    <p class="row">{#each [...files.keys(), ...brands.keys()] as l (l)}<AppIcon title={l} mark={logo(l)} size={40} tip={l} />{/each}<AppIcon title="Price list" size={40} /></p>
+    <p class="row">{#each Object.keys(icons) as IconName[] as i (i)}<Icon name={i} />{/each}</p>
+  </section>
+</main>
+
+{#if sheet}
+  <div class="sheet over" role="dialog" aria-label="A sheet" tabindex="-1" use:dialog>
+    <p>It has the keyboard until it closes.</p>
+    <button class="b" onclick={() => (sheet = false)}>Close</button>
+    <div class="seg" role="radiogroup" aria-label="How much">{#each ["Little", "Much"] as x, i (x)}<button role="radio" aria-checked={i === 0}>{x}</button>{/each}</div>
+  </div>
+{/if}
+
+<style>
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--s8) var(--s4);
+    background: var(--bg-page);
+    outline: 0;
+  }
+  section {
+    display: grid;
+    gap: var(--s4);
+    justify-items: start;
+  }
+  h2,
+  section > p {
+    margin: 0;
+  }
+  h2 {
+    margin-top: var(--s5);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .card,
+  .code {
+    padding: var(--s3);
+    background: var(--surface);
+  }
+  .over {
+    padding: var(--s3);
+    background: var(--raised);
+  }
+  .mute {
+    color: var(--mute);
+  }
+  .ok {
+    color: var(--ok);
+  }
+  .warn {
+    color: var(--warn-ink);
+  }
+  .bad {
+    color: var(--bad);
+  }
+  .tint {
+    padding: var(--s3);
+    background: color-mix(in oklch, currentColor var(--tint), var(--surface));
+  }
+  .remove {
+    background: var(--bad);
+    color: var(--on-bad);
+  }
+  label {
+    display: grid;
+    gap: 6px;
+  }
+  input {
+    height: var(--h-l);
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--tint-ink);
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    border-radius: var(--r-pill);
+    background: var(--tint-ink);
+  }
+  .seg button {
+    min-height: var(--h-b);
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: none;
+  }
+  .seg :is([aria-checked="true"], [aria-selected="true"]) {
+    background: var(--ink);
+    color: var(--bg-page);
+  }
+  .menu,
+  .sheet {
+    display: grid;
+    gap: var(--s2);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-lg);
+  }
+  .menu {
+    padding: var(--s2);
+    background: var(--raised);
+  }
+  .menu button {
+    min-height: var(--h-m);
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .sheet {
+    position: fixed;
+    top: 20vh;
+    left: 50%;
+    translate: -50% 0;
+    padding: var(--s5);
+    outline: 0;
+  }
+</style>

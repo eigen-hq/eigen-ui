@@ -1,22 +1,23 @@
 // The look engine against the design artifact (c56891c6): its own apply()
 // on the Eigen knobs gave these variables, dumped from the page per mode and
 // liveliness level. derive() must give the same, but for the color of the
-// pictures at rest (--vrest, --vhov): it is on since E-587.
+// pictures at rest (--vrest, --vhov), which is on since E-587, and green, red
+// and links, a shade stronger so that they are read on every surface.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { derive } from "../dist/src/theme/derive.js";
+import { contrast, derive, type L3 } from "../dist/src/theme/derive.js";
 import { applyLevel, applyPreset, clean, DEFAULT_PRESET, levelOf, PRESETS, presetOf } from "../dist/src/theme/knobs.js";
 
 const dark1: Record<string, string> = {
   "--bg-page": "oklch(0.165 0.004 265)", "--surface": "oklch(0.215 0.004 265)", "--raised": "oklch(0.270 0.004 265)", "--ink": "oklch(0.958 0.002 265)",
   "--mute": "oklch(0.718 0.003 265)", "--line": "oklch(0.958 0.002 265 / 0.200)", "--accent": "oklch(0.632 0.140 262)", "--accent-hi": "oklch(0.752 0.112 262)",
-  "--accent-lo": "oklch(0.512 0.140 262)", "--accent-soft": "oklch(0.300 0.050 252)", "--accent-ink": "oklch(0.800 0.115 252)", "--ok": "oklch(0.623 0.145 158)",
-  "--warn": "oklch(0.784 0.170 70.1)", "--bad": "oklch(0.662 0.191 22.1)", "--chrome": "oklch(0.000 0.006 265)", "--viz": "oklch(0.958 0.002 265)",
+  "--accent-lo": "oklch(0.512 0.140 262)", "--accent-soft": "oklch(0.300 0.050 252)", "--accent-ink": "oklch(0.800 0.115 252)", "--ok": "oklch(0.627 0.145 158)",
+  "--warn": "oklch(0.784 0.170 70.1)", "--bad": "oklch(0.670 0.191 22.1)", "--chrome": "oklch(0.000 0.006 265)", "--viz": "oklch(0.958 0.002 265)",
   "--app-mono": "oklch(0.516 0.004 265)", "--primary": "oklch(0.958 0.002 265)", "--on-primary": "oklch(0.200 0.000 0)",
   "--s1": "4px", "--s2": "8px", "--s3": "12px", "--s4": "16px", "--s5": "20px", "--s8": "32px", "--r-sm": "8px", "--r-md": "12px", "--r-lg": "20px",
   "--r-screen": "32px", "--r-btn": "999px", "--r-pill": "999px", "--blur": "24px", "--nav-w": "248px", "--k": "1.0000",
-  "--hl": "oklch(0.958 0.002 265 / 0.124)", "--hl3": "oklch(0.958 0.002 265 / 0.420)", "--link": "oklch(0.632 0.140 262)",
+  "--hl": "oklch(0.958 0.002 265 / 0.124)", "--hl3": "oklch(0.958 0.002 265 / 0.420)", "--link": "oklch(0.648 0.140 262)",
   "--fw-h": "700", "--lh": "1.45", "--pulse": "1.6s", "--dur": "300ms",
   "--shadow-sm": "0 1px 2px #0000004d,0 12px 32px #00000066", "--shadow-lg": "0 1px 2px #00000066,0 20px 44px #00000080", "--ease": "cubic-bezier(.22,.8,.26,1)",
   "--grad": "linear-gradient(90deg in oklch,oklch(0.700 0.152 158.0),oklch(0.700 0.137 259.6),oklch(0.700 0.179 76.9),oklch(0.700 0.201 22.1),oklch(0.700 0.152 158.0))",
@@ -31,8 +32,8 @@ const dark1: Record<string, string> = {
 const light1: Record<string, string> = {
   "--bg-page": "oklch(1.000 0.004 265)", "--surface": "oklch(0.965 0.004 265)", "--raised": "oklch(1.000 0.004 265)", "--ink": "oklch(0.170 0.006 265)",
   "--mute": "oklch(0.470 0.004 265)", "--line": "oklch(0.170 0.006 265 / 0.133)", "--accent": "oklch(0.520 0.165 252)", "--accent-hi": "oklch(0.640 0.132 252)",
-  "--accent-lo": "oklch(0.400 0.165 252)", "--accent-soft": "oklch(0.955 0.030 252)", "--accent-ink": "oklch(0.430 0.165 252)", "--ok": "oklch(0.511 0.143 150.9)",
-  "--warn": "oklch(0.644 0.140 72)", "--bad": "oklch(0.547 0.216 22.5)", "--chrome": "oklch(0.000 0.006 265)", "--viz": "oklch(0.170 0.006 265)",
+  "--accent-lo": "oklch(0.400 0.165 252)", "--accent-soft": "oklch(0.955 0.030 252)", "--accent-ink": "oklch(0.430 0.165 252)", "--ok": "oklch(0.491 0.143 150.9)",
+  "--warn": "oklch(0.644 0.140 72)", "--bad": "oklch(0.539 0.216 22.5)", "--chrome": "oklch(0.000 0.006 265)", "--viz": "oklch(0.170 0.006 265)",
   "--app-mono": "oklch(0.320 0.004 265)", "--primary": "oklch(0.170 0.006 265)", "--on-primary": "oklch(1.000 0.000 0)",
   "--hl": "oklch(0.170 0.006 265 / 0.082)", "--hl3": "oklch(0.170 0.006 265 / 0.278)", "--link": "oklch(0.520 0.165 252)",
   "--shadow-sm": "0 1px 2px #0000000f,0 12px 32px #00000014", "--shadow-lg": "0 1px 2px #00000014,0 20px 44px #00000024",
@@ -98,11 +99,26 @@ test("stored knobs are cleaned: unknown keys dropped, numbers clamped, options c
   assert.deepEqual(clean("garbage"), eigen());
 });
 
-test("the default look passes its own contrast checks", () => {
-  for (const dark of [true, false]) {
-    const failing = derive(eigen(), dark).checks.filter((c) => c.ratio < c.needs && !c.what.startsWith("Yellow"));
-    assert.deepEqual(failing, [], dark ? "dark" : "light");
-  }
+const color = (vars: Record<string, string>, name: string): L3 => {
+  const v = vars[name] === "var(--ink)" ? vars["--ink"]! : vars[name]!;
+  return /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(v)!.slice(1).map(Number) as L3;
+};
+test("in every ready look words are read and edges seen, on the page, on cards and on what opens over them (WCAG 1.4.3, 1.4.11)", () => {
+  for (const name of Object.keys(PRESETS))
+    for (const dark of [true, false])
+      for (const more of [false, true]) {
+        const { vars, checks } = derive(applyPreset(name, {}), dark, more), where = `${name}, ${dark ? "dark" : "light"}${more ? ", more contrast" : ""}`;
+        assert.deepEqual(checks.filter((c) => c.ratio < c.needs), [], where);
+        const holds = (a: L3, b: L3, needs: number, what: string) => assert.ok(contrast(a, b) >= needs, `${where}: ${what} has ${contrast(a, b).toFixed(2)} of ${needs}`);
+        const text = more ? 7 : 4.5;
+        for (const under of ["--bg-page", "--surface", "--raised"]) {
+          for (const k of ["--ink", "--mute", "--link", "--ok", "--bad", "--warn-ink", "--accent-ink"]) holds(color(vars, k), color(vars, under), text, `${k} on ${under}`);
+          for (const k of ["--edge", "--warn", "--accent"]) holds(color(vars, k), color(vars, under), 3, `${k} on ${under}`);
+          for (const stop of vars["--grad-ink"]!.matchAll(/oklch\([^)]+\)/g)) holds(color({ x: stop[0] }, "x"), color(vars, under), text, `--grad-ink on ${under}`);
+        }
+        holds(color(vars, "--on-primary"), color(vars, "--primary"), 4.5, "the main button");
+        holds(color(vars, "--on-bad"), color(vars, "--bad"), 4.5, "a red button");
+      }
 });
 
 // The build rewrites light-dark() into two variables nothing here sets, so

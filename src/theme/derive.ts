@@ -30,6 +30,14 @@ export const contrast = (a: L3, b: L3) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+/** The same color, moved away from what lies behind it only as far as it takes to read it there. */
+function read(c: L3, on: L3[], needs: number): L3 {
+  const by = on[0]![0] < 0.5 ? 0.004 : -0.004;
+  let [L] = c;
+  while (L > 0 && L < 1 && on.some((b) => contrast([L, c[1], c[2]], b) < needs + 0.05)) L += by;
+  return [cl(L), c[1], c[2]];
+}
+
 const oklch = (v: L3) => `oklch(${v[0].toFixed(3)} ${v[1].toFixed(3)} ${v[2]})`;
 const grad = (v: L3, al = 1) => `oklch(${v[0].toFixed(3)} ${v[1].toFixed(3)} ${v[2].toFixed(1)}${al < 1 ? " / " + al : ""})`;
 
@@ -45,7 +53,10 @@ export type Look = {
   stops: L3[];
 };
 
-export function derive(T: Knobs, dark: boolean): Look {
+/** more: the person asked their device for more contrast (prefers-contrast). */
+export function derive(T: Knobs, dark: boolean, more = false): Look {
+  // Then gray text and lines come closer to the ink, and no light lies behind words.
+  if (more) T = { ...T, muteL: Math.min(Number(T.muteL), 0.34), lAur: 0, lPtr: 0 };
   const n = (k: string) => Number(T[k]) || 0;
   const s = (k: string) => String(T[k]);
   const d = dark;
@@ -76,12 +87,25 @@ export function derive(T: Knobs, dark: boolean): Look {
     bad: S(sb.bad),
     logo: d ? [1, 0, 0] : [0, 0, 0],
   };
+  // Whatever the look: words in these colors are read on the page, on cards and on what opens over them, and what is drawn in them is seen (WCAG 1.4.3, 1.4.11).
+  const on = [c["bg-page"]!, c.surface!, c.raised!], text = more ? 7 : 4.5;
+  c.warn = read(c.warn!, on, 3);
+  // A state's words also stand on a card tinted with it.
+  const tinted = ([L, C, H]: L3): L3 => {
+    const t = n("tint") / 100, [l, k, h] = c.surface!; // as color-mix(in oklch) does it
+    return [l + (L - l) * t, k + (C - k) * t, h + (((H - h + 540) % 360) - 180) * t];
+  };
+  // Twice, since a stronger color tints more.
+  for (const [k, of] of [["ok", "ok"], ["bad", "bad"], ["warn-ink", "warn"], ["ok", "ok"], ["bad", "bad"]] as const) c[k] = read(c[k]!, [...on, tinted(c[of]!)], text);
+  c["accent-ink"] = read(c["accent-ink"]!, on, text);
+  // The edge of what one fills in or switches: seen without a mouse or a label pointing at it.
+  c.edge = read(N(sf), on, more ? 4.5 : 3);
   const acc = s("acc");
   c.viz = acc === "ink" || acc === "signal" ? c.ink! : c.accent!;
   c["app-mono"] = d ? N(0.42 + n("appL") * 0.3) : N(n("appL"));
   const prim = s("primary") === "accent" ? c.accent! : c.ink!;
   c.primary = prim;
-  c["on-primary"] = contrast(prim, [1, 0, 0]) >= contrast(prim, [0, 0, 0]) ? [1, 0, 0] : [0.2, 0, 0];
+  for (const [k, under] of [["on-primary", prim], ["on-bad", c.bad!]] as const) c[k] = contrast(under, [1, 0, 0]) >= contrast(under, [0, 0, 0]) ? [1, 0, 0] : [0.2, 0, 0];
 
   const v: Record<string, string> = {};
   for (const [k, x] of Object.entries(c)) v[`--${k}`] = oklch(x);
@@ -94,12 +118,12 @@ export function derive(T: Knobs, dark: boolean): Look {
   });
 
   // Lines are the text color, thinned: they sit right on any surface.
-  const la = d ? 0.2 : Math.max(0.06, (1 - (n("lineL") || 0.89)) / (1 - (n("inkL") || 0.17)));
+  const la = (more ? 2.2 : 1) * (d ? 0.2 : Math.max(0.06, (1 - (n("lineL") || 0.89)) / (1 - (n("inkL") || 0.17))));
   const ink = c.ink!, inkA = (x: number) => `oklch(${ink[0].toFixed(3)} ${ink[1].toFixed(3)} ${ink[2]} / ${x.toFixed(3)})`;
   v["--line"] = inkA(la);
   v["--hl"] = inkA(la * 0.62);
   v["--hl3"] = inkA(la * 2.1);
-  v["--link"] = acc === "ink" || acc === "mix" ? "var(--ink)" : oklch(c.accent!);
+  v["--link"] = acc === "ink" || acc === "mix" ? "var(--ink)" : oklch(read(c.accent!, on, text));
   v["--font"] = `'${s("font")} Variable', '${s("font")}', system-ui, sans-serif`;
   v["--fw-h"] = String(n("fw"));
   v["--lh"] = String(n("lh"));
@@ -123,8 +147,8 @@ export function derive(T: Knobs, dark: boolean): Look {
   const ring = (al = 1) => [...gs, gs[0]!].map((x) => grad(x, al)).join(",");
   const at = (i: number) => gs[i % gs.length]!;
   v["--grad"] = `linear-gradient(90deg${ip},${ring()})`;
-  // As text: on light the gradient itself is too pale to read.
-  v["--grad-ink"] = d ? v["--grad"]! : `linear-gradient(90deg${ip},${[...gs, gs[0]!].map((x) => grad([Math.min(x[0], 0.49), x[1], x[2]])).join(",")})`;
+  // As text: on light the gradient itself is too pale to read, and so is a dark end of it on dark.
+  v["--grad-ink"] = `linear-gradient(90deg${ip},${[...gs, gs[0]!].map((x) => grad(read(d ? x : [Math.min(x[0], 0.49), x[1], x[2]], on, text))).join(",")})`;
   v["--gradsoft"] = `linear-gradient(110deg${ip},${ring(n("gFill"))})`;
   v["--gradsoft2"] = `linear-gradient(110deg${ip},${ring(+(n("gFill") * 0.55).toFixed(3))})`;
   for (let i = 0; i < 4; i++) {
@@ -137,13 +161,13 @@ export function derive(T: Knobs, dark: boolean): Look {
   v["--appsat"] = String(n("appSat"));
 
   // Liveliness: how much light and color the page carries at rest.
-  const lv = levelOf(T), on = lv > 0;
-  const lA = on ? n("lAur") : 0, lV = on ? n("lViz") : 0, lG = on ? n("lGlow") : 0, lP = on ? (T.lPtr == null ? 0.5 : n("lPtr")) : 0;
+  const lv = levelOf(T), lives = lv > 0;
+  const lA = lives ? n("lAur") : 0, lV = lives ? n("lViz") : 0, lG = lives ? n("lGlow") : 0, lP = lives ? (T.lPtr == null ? 0.5 : n("lPtr")) : 0;
   v["--aur"] = `${(lA * (d ? 42 : 44)).toFixed(1)}%`;
   v["--aurn"] = `${(lA * 30).toFixed(1)}%`;
   v["--glw"] = `${(lG * (d ? 36 : 28)).toFixed(1)}%`;
   v["--vrest"] = `${Math.round(lV * 100)}%`;
-  v["--vhov"] = `${on ? Math.round(Math.max(lV, 0.72) * 100) : 0}%`;
+  v["--vhov"] = `${lives ? Math.round(Math.max(lV, 0.72) * 100) : 0}%`;
   v["--plw"] = `${(lP * (d ? 32 : 40)).toFixed(1)}%`;
   v["--icw"] = `${lv === 2 ? 64 : 46}%`;
 

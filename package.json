@@ -1,12 +1,12 @@
 {
   "name": "@cell/ui",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "The shared look and components of the Eigen interfaces, in Svelte 5",
   "license": "Apache-2.0",
   "type": "module",
   "repository": { "type": "git", "url": "git+https://github.com/eigen-hq/eigen-ui.git" },
   "files": ["dist", "LICENSE", "NOTICE", "LICENSE-phosphor"],
-  "sideEffects": ["**/*.css", "./dist/src/theme/theme.svelte.js", "./dist/src/theme/fonts.js"],
+  "sideEffects": ["**/*.css", "./dist/src/theme/theme.svelte.js", "./dist/src/theme/fonts.js", "./dist/src/keyboard/keyboard.js"],
   "exports": {
     "./base.css": "./dist/src/base.css",
     "./tokens.css": "./dist/tokens.css",
@@ -24,13 +24,18 @@
     "./logos": { "types": "./dist/types/app/logos.d.ts", "default": "./dist/src/app/logos.js" },
     "./newest": { "types": "./dist/types/tools/newest.d.ts", "default": "./dist/src/tools/newest.js" },
     "./dictation": { "types": "./dist/types/tools/dictation.d.ts", "default": "./dist/src/tools/dictation.js" },
+    "./keyboard": { "types": "./dist/types/keyboard/keyboard.d.ts", "default": "./dist/src/keyboard/keyboard.js" },
+    "./a11y": { "types": "./dist/types/a11y/index.d.ts", "default": "./dist/src/a11y/index.js" },
     "./qr": { "types": "./dist/types/tools/qr.d.ts", "default": "./dist/src/tools/qr.js" }
   },
   "scripts": {
+    "gallery": "vite --config gallery/vite.config.ts",
+    "e2e": "playwright test --config gallery/playwright.config.ts --trace off",
     "build": "svelte-package --input src --output dist && node scripts/tokens.mjs",
     "check": "svelte-check --fail-on-warnings && npm run build && node --test test/*.test.ts"
   },
-  "peerDependencies": { "svelte": "^5.59.1" },
+  "peerDependencies": { "@axe-core/playwright": "^4.14.1", "@playwright/test": "^1.65.1", "svelte": "^5.59.1" },
+  "peerDependenciesMeta": { "@axe-core/playwright": { "optional": true }, "@playwright/test": { "optional": true } },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
     "@fontsource-variable/figtree": "5.3.1",
@@ -47,9 +52,13 @@
     "simple-icons": "16.39.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.2",
     "@sveltejs/package": "4.0.1",
     "@tsconfig/svelte": "5.0.9",
     "@types/node": "26.6.4",
+    "playwright-core": "1.65.1",
     "svelte": "5.59.1",
     "svelte-check": "4.7.8",
     "typescript": "5.9.3",

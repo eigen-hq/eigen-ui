@@ -1,0 +1,88 @@
+// The shared parts as a person meets them who does not see them, or does not
+// use a mouse: in every look, by keyboard, and as a screen reader hears them.
+import { expect, test, type Page } from "@playwright/test";
+import { PRESETS } from "../src/theme/knobs.js";
+import { audit } from "../src/a11y/index.js";
+
+const on = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() || document.activeElement?.getAttribute("aria-label") || document.activeElement?.tagName);
+const press = async (page: Page, ...keys: string[]) => {
+  for (const k of keys) await page.keyboard.press(k);
+};
+
+for (const contrast of ["no-preference", "more"] as const)
+  for (const look of Object.keys(PRESETS))
+    test(`every part holds, ${look}${contrast === "more" ? ", with more contrast" : ""}`, async ({ page }) => {
+      await page.emulateMedia({ contrast });
+      await page.addInitScript((knobs) => localStorage.setItem("cell.look", JSON.stringify({ mode: "system", knobs })), PRESETS[look]!.knobs);
+      expect(await audit(page, { name: look, path: "/" }, { lang: "en", tab: look === "Eigen", still: false })).toEqual([]);
+    });
+
+test("one of several: one stop for Tab, at what is picked, and the arrows pick", async ({ page }) => {
+  await page.goto("/");
+  const picked = page.getByRole("radiogroup", { name: "When" }).getByRole("radio", { checked: true });
+  await page.getByRole("textbox", { name: "Name" }).focus();
+  await press(page, "Tab", "ArrowLeft");
+  await expect(picked).toHaveText("Evening");
+  await press(page, "Tab");
+  expect(await on(page)).toBe("One");
+  await press(page, "Shift+Tab");
+  expect(await on(page)).toBe("Evening");
+  await press(page, "Home", "ArrowDown");
+  await expect(picked).toHaveText("Noon");
+  await press(page, "Tab", "ArrowDown");
+  await expect(page.getByRole("tabpanel")).toHaveText("Part One");
+  await press(page, "ArrowRight");
+  await expect(page.getByRole("tabpanel")).toHaveText("Part Two");
+  // Every member can be reached again: Tab left nothing behind.
+  expect(await page.locator('[role="radio"][tabindex], [role="tab"][tabindex]').count()).toBe(0);
+});
+
+test("a menu takes the keyboard, is walked, and gives it back", async ({ page }) => {
+  await page.goto("/");
+  const more = page.getByRole("button", { name: "More" });
+  await more.focus();
+  await press(page, "Enter");
+  expect(await on(page)).toBe("Rename");
+  await press(page, "ArrowUp");
+  expect(await on(page)).toBe("Remove");
+  await press(page, "m");
+  expect(await on(page)).toBe("Move");
+  await press(page, "Escape");
+  await expect(more).toBeFocused();
+  await press(page, "Enter", "Tab");
+  await expect(page.getByRole("menu")).toBeHidden();
+  expect(await on(page)).toBe("Open");
+});
+
+test("what opens keeps the keyboard and gives it back, through a menu too", async ({ page }) => {
+  await page.goto("/");
+  const more = page.getByRole("button", { name: "More" }), sheet = page.getByRole("dialog");
+  await more.focus();
+  await press(page, "Enter", "ArrowDown", "Enter");
+  await expect(sheet).toBeFocused();
+  await press(page, "Tab", "Tab");
+  expect(await on(page)).toBe("Little");
+  await press(page, "Tab"); // the choice is its last stop
+  expect(await on(page)).toBe("Close");
+  await press(page, "Shift+Tab");
+  expect(await on(page)).toBe("Little");
+  await press(page, "Escape");
+  await expect(sheet).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
+test("what a press replaces keeps the keyboard, and what nobody sees is said", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Do it" }).press("Enter");
+  expect(await on(page)).toBe("Done");
+  await page.getByRole("button", { name: "Save" }).press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+});
+
+test("a device with colors of its own still shows what is picked", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const ground = (name: string) => page.getByRole("radio", { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await ground("Morning")).not.toBe(await ground("Noon"));
+  expect(await page.getByRole("button", { name: "Second" }).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+});

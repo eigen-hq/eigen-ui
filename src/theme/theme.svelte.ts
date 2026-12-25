@@ -27,12 +27,15 @@ system.addEventListener("change", () => {
   systemDark = system.matches;
   paint();
 });
+// Whoever asked their device for more contrast gets it in every look.
+const more = matchMedia("(prefers-contrast: more)");
+more.addEventListener("change", paint);
 
 const dark = () => (mode === "system" ? systemDark : mode === "dark");
-let look = $state<Look>(derive(knobs, dark()));
+let look = $state<Look>(derive(knobs, dark(), more.matches));
 
 function paint() {
-  look = derive(knobs, dark());
+  look = derive(knobs, dark(), more.matches);
   const root = document.documentElement;
   for (const [k, v] of Object.entries(look.vars)) root.style.setProperty(k, v);
   for (const [k, v] of Object.entries(look.flags)) root.dataset[k] = v;
