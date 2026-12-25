@@ -75,7 +75,7 @@ function take(el: HTMLElement, about: Element = el) {
   if (box) el.tabIndex = -1;
   const named = el.matches("[aria-label], [aria-labelledby]");
   // News that just came up in it is what one waits for: once, as the name.
-  const came = box && !named && fresh && el.contains(fresh.el) && Date.now() - lately < 1000 ? fresh.text : "";
+  const came = box && !named && Date.now() - lately < 1000 && (fresh.el ? el.contains(fresh.el) : words(el).includes(fresh.text)) ? fresh.text : "";
   if (came) clearTimeout(again);
   const text = came || (!box || el.matches("main, h1") ? "" : gist(about).length <= 160 ? gist(about) : gist(el));
   if (text && !named) {
@@ -90,7 +90,7 @@ function take(el: HTMLElement, about: Element = el) {
   if (named && text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
 }
 /** What it says, without the names of what one can press in it, which come up on the way on, and without a line of news, which speaks for itself; all of it when nothing else is in it. */
-const gist = (el: Element) => words(el, `${HIDDEN}, label, button, a.b, ${LIVE}`) || words(el, `${HIDDEN}, button, a.b`) || words(el);
+const gist = (el: Element) => words(el, `${HIDDEN}, label, ${WAYS}, ${LIVE}`) || words(el, `${HIDDEN}, ${WAYS}`) || words(el);
 /** As many of its sentences as one listens to; the rest is there to read. */
 function brief(text: string) {
   if (text.length <= 160) return text;
@@ -99,6 +99,8 @@ function brief(text: string) {
 }
 const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
 const HIDDEN = "[aria-hidden=true], script, style";
+/** What one can press, by the look of it: a link in a sentence is part of the sentence. */
+const WAYS = "button, summary, a.b";
 /** What a screen reader finds there, a longer text only as far as it takes to know that it is long. What stands apart is a sentence apart. */
 function words(el: Element, without = HIDDEN) {
   const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -146,7 +148,7 @@ new MutationObserver((all) => {
   for (const m of all) {
     // A live region that got words speaks for itself.
     const region = m.addedNodes.length && m.target instanceof Element && m.target.closest(LIVE);
-    if (region && region !== said) lately = Date.now();
+    if (region && region !== said) ((lately = Date.now()), (fresh = { text: "" }));
     for (const x of m.addedNodes) x instanceof HTMLElement && news(x);
     // Moved to another place of a list: a browser takes that for gone.
     if (path[0]?.isConnected && nobody() && [...m.addedNodes].some((x) => x.contains(path[0]!))) (path[0] as HTMLElement).focus({ preventScroll: true });
@@ -267,12 +269,12 @@ const stand = () => document.body.append(said);
 if (document.body) stand();
 else addEventListener("DOMContentLoaded", stand, { once: true });
 let again: ReturnType<typeof setTimeout> | undefined, lately = 0;
-/** The line of news that is being said. */
-let fresh: { el: Element; text: string } | undefined;
+/** What is being said, and the line of news it stands in. */
+let fresh: { text: string; el?: Element } = { text: "" };
 /** Says something to a screen reader that others see: a page that turned, an answer that came. What the page says in a live region of its own needs no second voice. */
 export function say(text: string) {
   lately = Date.now();
-  fresh = undefined;
+  fresh = { text: text.trim() };
   tell(text);
 }
 // A line of news (role="status") that comes with its words already in it is
@@ -289,7 +291,7 @@ function news(added: HTMLElement) {
   const el = all.find((x) => x.matches(WRONG)) ?? (page ? undefined : all[0]);
   if (page) all.forEach(hush);
   if (!el || (!el.matches(WRONG) && Date.now() - lately < 1000)) return;
-  const text = el.getAttribute("aria-label") || words(el, `${HIDDEN}, button, a.b`);
+  const text = el.getAttribute("aria-label") || words(el, `${HIDDEN}, ${WAYS}`);
   if (!text || text.length >= LONG) return;
   hush(el);
   say(text);

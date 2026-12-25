@@ -148,11 +148,13 @@ test("a line of news is said once, however it came", async ({ page }) => {
   });
   expect(came).toEqual(["off", "The mill"]);
   // Where the button went and the keyboard is on its box, the news is what the box says: not twice.
-  await page.goto("/");
-  await page.getByRole("button", { name: "Post it" }).press("Enter");
-  await expect(page.locator(":focus")).toHaveAccessibleName("It is in the post.");
-  await page.waitForTimeout(150);
-  await expect(page.locator("body > [role=status]")).toHaveText("");
+  for (const [name, news] of [["Post it", "It is in the post."], ["Weigh it", "It weighs three kilos."]] as const) {
+    await page.goto("/");
+    await page.getByRole("button", { name }).press("Enter");
+    await expect(page.locator(":focus")).toHaveAccessibleName(news);
+    await page.waitForTimeout(150);
+    await expect(page.locator("body > [role=status]")).toHaveText("");
+  }
 });
 
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {
