@@ -76,9 +76,9 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.getByRole("button", { name: "Do it" }).press("Enter");
   expect(await on(page)).toBe("Done");
   await expect(page.getByRole("status")).toHaveText("Done");
-  // The corner the button stood in only has other buttons: the row has the keyboard, and says the answer.
+  // The corner the button stood in has another button: the keyboard is there, and the row says the answer.
   await page.getByRole("button", { name: "Yes" }).press("Enter");
-  await expect(page.getByRole("group", { name: "Flour" })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Flour" }).locator("span").last()).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("It is on its way. Details");
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Saved");
