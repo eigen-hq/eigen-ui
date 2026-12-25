@@ -73,13 +73,12 @@ async function go(target: Locator): Promise<Frame> {
   await expect(target).toBeVisible();
   const el = await target.elementHandle(), frame = (await el?.ownerFrame()) ?? page.mainFrame();
   await frame.evaluate(listen);
-  const mark = () => target.evaluate((x) => ears.mark(x), undefined, { timeout: 3000 });
-  await mark();
+  await el?.evaluate((x) => ears.mark(x));
   for (let step = 0; step < FAR; step++) {
     const key = await frame.evaluate(() => ears.next());
     if (!key) return frame;
     // Drawn anew, or closed because the keyboard went past it.
-    if (key === "gone") await mark().catch(() => (step = FAR));
+    if (key === "gone") await target.evaluate((x) => ears.mark(x), undefined, { timeout: 3000 }).catch(() => (step = FAR));
     else await page.keyboard.press(key);
   }
   throw new Error(`the keyboard does not get to ${target}`);
@@ -96,9 +95,20 @@ async function hears(page: Page, frame: Frame) {
 /** How long an answer to a press may take, in ms. */
 let waits = 8000;
 
+/** How often the browser itself asked for a file or kept one. Listened to all along: switched on and off with every press, one goes missing now and then. */
+const asks = new WeakMap<Page, number>();
+function listens(page: Page) {
+  if (asks.has(page)) return;
+  asks.set(page, 0);
+  const more = () => void asks.set(page, asks.get(page)! + 1);
+  page.on("filechooser", more).on("download", more);
+}
+
 /** A press there, and what comes of it for someone who only listens. */
 async function press(target: Locator) {
-  const page = target.page(), frame = await go(target);
+  const page = target.page();
+  listens(page);
+  const frame = await go(target);
   const kind = await frame.evaluate(() => {
     ears.here = true;
     const on = document.activeElement!;
@@ -109,21 +119,18 @@ async function press(target: Locator) {
   // Being there is all a click does in a field, and the arrows have picked one of several already.
   if (kind && !["checkbox", "button", "submit", "reset", "image", "file", "color"].includes(kind)) return;
   const before = await hears(page, frame), pages = page.context().pages().length;
-  // The browser itself says that it asks for a file, or keeps one.
-  let its = false;
-  const say = () => void (its = true);
-  page.once("filechooser", say).once("download", say);
+  // The browser itself says that it asks for a file, or keeps one, and who else takes over, such as the phone.
+  const asked = asks.get(page), away = await frame.evaluate(() => /^(tel|mailto|sms):/.test(document.activeElement?.getAttribute("href") ?? ""));
   await page.keyboard.press(kind === "checkbox" ? "Space" : "Enter");
   const wrong = async () => {
     const now = await hears(page, frame);
     // Another page is read out by the browser, too.
-    if (!now || !before || its || page.context().pages().length > pages) return "";
+    if (!now || !before || away || asks.get(page) !== asked || page.context().pages().length > pages) return "";
     return !now[1] ? "the keyboard is lost" : now[0] > before[0] || now[1] !== before[1] ? "" : "nothing is said";
   };
   const until = Date.now() + waits;
   let what = await wrong();
   while (what && Date.now() < until) (await page.waitForTimeout(50), (what = await wrong()));
-  page.off("filechooser", say).off("download", say);
   if (what) throw new Error(`after a press on ${target} ${what}`);
 }
 
