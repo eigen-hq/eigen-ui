@@ -12,7 +12,7 @@
   import { PRESETS } from "../src/theme/knobs.js";
   import { theme } from "../src/theme/theme.svelte.js";
 
-  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false);
+  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false);
   let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), order = $state(["Apple", "Pear", "Plum"]);
   const close = () => (list = false);
 </script>
@@ -52,7 +52,8 @@
       <button class="b" onclick={() => say("Saved")}>Save</button>
       {#if done}<span use:arrived>Done</span>{:else}<button class="b" onclick={() => (done = true)}>Do it</button>{/if}
     </p>
-    <div class="row" role="group" aria-label="Flour"><span>{ordered ? "It is on its way." : "Order more?"}</span><span>{#if !ordered}<button class="b" onclick={() => (ordered = true)}>Yes</button>{/if}</span></div>
+    <p class="row"><button class="b" onclick={() => (sent = !sent)}>Send it</button>{#if sent}<span role="status">It went to the mill.</span>{/if}</p>
+    <div class="row" role="group" aria-label="Flour"><span>{ordered ? "It is on its way." : "Order more?"}</span><span>{#if !ordered}<button class="b" onclick={() => (ordered = true)}>Yes</button>{/if}<button class="b">Details</button></span></div>
     <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
     <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
     <p><button class="b" disabled={saves} onclick={() => ((saves = true), setTimeout(() => (saves = false), 120))}>Keep it</button></p>
