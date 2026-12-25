@@ -69,6 +69,8 @@ let look: ReturnType<typeof setTimeout> | undefined;
 let busy: HTMLElement | undefined;
 new MutationObserver((all) => {
   for (const m of all) {
+    // Moved to another place of a list: a browser takes that for gone.
+    if (path[0]?.isConnected && nobody() && [...m.addedNodes].some((x) => x.contains(path[0]!))) (path[0] as HTMLElement).focus({ preventScroll: true });
     if (m.type !== "attributes" || !(m.target instanceof HTMLElement)) continue;
     const off = m.target.matches(":disabled");
     if (off && m.target === path[0]) busy = m.target;

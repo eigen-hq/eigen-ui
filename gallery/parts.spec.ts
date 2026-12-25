@@ -90,6 +90,11 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await keep.press("Enter");
   await expect(keep).toBeEnabled();
   await expect(keep).toBeFocused();
+  // Moved to another place.
+  const first = page.getByRole("button", { name: "Apple to the end" });
+  await first.press("Enter");
+  await expect(page.getByRole("button", { name: /to the end$/ }).last()).toHaveText("Apple to the end");
+  await expect(first).toBeFocused();
   // Another page is said, and the keyboard is on it.
   await page.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Another page");
