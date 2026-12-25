@@ -7,11 +7,13 @@
   let over = $state(false);
   let svg = $state<SVGSVGElement>();
   const now = $derived<Mood>(over && hover ? hover : mood);
+  // A new function per mood, so that a face at rest hears of the change at once.
+  const feels = $derived.by(() => ((m: Mood) => () => m)(now));
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span class="m" class:ring style:--ms="{size}px" role={label ? "img" : undefined} aria-label={label} onpointerenter={() => (over = true)} onpointerleave={() => (over = false)} onclick={() => svg && hop(svg)}>
-  <svg bind:this={svg} viewBox="0 0 160 160" aria-hidden="true" use:animate={() => now} use:watch={look}>
+  <svg bind:this={svg} viewBox="0 0 160 160" aria-hidden="true" use:animate={feels} use:watch={look}>
     <g data-p="b"><rect data-p="el" /><rect data-p="er" /><g data-p="al"><rect data-p="sl" /></g><g data-p="ar"><rect data-p="sr" /></g></g>
   </svg>
 </span>
