@@ -1,7 +1,8 @@
 // The agent is the product's mark with a face (as on the website): the two
 // top blocks become eyes, the two angles a mouth. It rests as the mark and
 // gets a face when it works, asks or listens. One animation loop drives
-// every mascot on the page; each eases toward its mood.
+// every mascot on the page; each eases toward its mood, and once it is there
+// the loop slows down: a face at rest only breathes, by a fraction of a pixel.
 
 export const MOODS = {
   logo: { face: 0 },
@@ -35,11 +36,15 @@ function target(m: Mood): Pose {
 }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-const live = new Map<SVGSVGElement, { s: State; mood: () => Mood; look: boolean }>();
+type Face = { s: State; mood: () => Mood; look: boolean; seen: boolean; /** Writes to one part what changed since the last time. */ set: (part: string, name: string, value: string) => void };
+const live = new Map<SVGSVGElement, Face>();
 
 // Where the pointer was last, for the faces whose eyes follow it.
 const pointer = { x: 0, y: 0, at: -1e9 };
-addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() }), { passive: true });
+addEventListener("pointermove", (e) => {
+  Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() });
+  for (const f of live.values()) if (f.look) return wake();
+}, { passive: true });
 /** Turns the eyes toward the pointer while it moves. */
 function follow(el: SVGSVGElement, tg: Pose, now: number) {
   if (still.matches || now - pointer.at > 4000) return;
@@ -47,68 +52,113 @@ function follow(el: SVGSVGElement, tg: Pose, now: number) {
   tg.lx += (dx / d) * k * 1.5;
   tg.ly += (dy / d) * k * 1.6;
 }
-let frame = 0;
 
 const W = (a: number, b: number, k: number) => a + (b - a) * k;
-function rect(r: Element, w: number, h: number, x: number | null, y: number | null, rr: number) {
-  r.setAttribute("x", (x ?? -w / 2).toFixed(2));
-  r.setAttribute("y", (y ?? -h / 2).toFixed(2));
-  r.setAttribute("width", Math.max(0, w).toFixed(2));
-  r.setAttribute("height", Math.max(0, h).toFixed(2));
-  r.setAttribute("rx", Math.max(0, Math.min(rr, w / 2, h / 2)).toFixed(2));
+function rect(set: Face["set"], r: string, w: number, h: number, x: number | null, y: number | null, rr: number) {
+  set(r, "x", (x ?? -w / 2).toFixed(2));
+  set(r, "y", (y ?? -h / 2).toFixed(2));
+  set(r, "width", Math.max(0, w).toFixed(2));
+  set(r, "height", Math.max(0, h).toFixed(2));
+  set(r, "rx", Math.max(0, Math.min(rr, w / 2, h / 2)).toFixed(2));
+}
+function parts(el: SVGSVGElement): Face["set"] {
+  const found = new Map<string, Element>(), was = new Map<string, string>();
+  for (const p of el.querySelectorAll("[data-p]")) found.set(p.getAttribute("data-p")!, p);
+  return (part, name, value) => {
+    const key = part + name;
+    if (was.get(key) === value) return;
+    was.set(key, value);
+    found.get(part)!.setAttribute(name, value);
+  };
 }
 
-function draw(el: SVGSVGElement, s: State, t: number) {
-  const red = still.matches, L = s.face, g = (n: string) => el.querySelector(`[data-p="${n}"]`)!;
+const BLINK = 0.14, HOP = 0.45;
+function draw(set: Face["set"], s: State, t: number) {
+  const red = still.matches, L = s.face;
   const blink = red || t < s.blinkAt ? 1 : Math.min(1, Math.abs(t - s.blinkAt - 0.07) / 0.07);
-  if (t > s.blinkAt + 0.14) s.blinkAt = t + 2.5 + Math.random() * 3;
+  if (t > s.blinkAt + BLINK) s.blinkAt = t + 2.5 + Math.random() * 3;
   const idleX = red ? 0 : Math.sin(t * 0.7 + s.seed) * 0.25, idleY = red ? 0 : Math.cos(t * 0.5 + s.seed) * 0.15;
   const level = s.listen ? 0.35 + 0.35 * Math.sin(t * 9) + 0.2 * Math.sin(t * 23) : 0;
   const xe = 9 * (s.lx + idleX * (1 - s.writing)) * L, Se = (6 * (s.ly + idleY * (1 - s.writing)) + s.eyeY) * L;
   const wr = s.writing && !red ? Math.max(0, Math.sin(t * 9)) * 3 : 0;
   const ew = W(90, 26 * s.eyeW, L), eh = 58 * (1 + 0.3 * level) * s.eyeH * (0.15 + 0.85 * blink), rx = W(5, 13, L);
-  g("el").setAttribute("transform", `translate(${(W(45, 52, L) + xe).toFixed(2)} ${(W(20, 56, L) + Se).toFixed(2)})`);
-  g("er").setAttribute("transform", `translate(${(W(45, 108, L) + xe).toFixed(2)} ${(W(70, 56, L) + Se).toFixed(2)})`);
-  rect(g("el"), ew, W(40, eh * s.eyeL, L), null, null, rx);
-  rect(g("er"), ew, W(40, eh * s.eyeR, L), null, null, rx);
+  set("el", "transform", `translate(${(W(45, 52, L) + xe).toFixed(2)} ${(W(20, 56, L) + Se).toFixed(2)})`);
+  set("er", "transform", `translate(${(W(45, 108, L) + xe).toFixed(2)} ${(W(70, 56, L) + Se).toFixed(2)})`);
+  rect(set, "el", ew, W(40, eh * s.eyeL, L), null, null, rx);
+  rect(set, "er", ew, W(40, eh * s.eyeR, L), null, null, rx);
   const B = W(40, 15, L), H = s.smile, Te = W(140, 80 + xe * 0.6, L), U = W(140, 128 + Se * 0.5 + wr - Math.min(0, H) * 0.25, L);
   const Ee = W(80, Math.max(6, 30 + 8 * level + s.mouth), L);
-  g("al").setAttribute("transform", `translate(${Te.toFixed(2)} ${U.toFixed(2)}) rotate(${W(0, H, L).toFixed(2)})`);
-  g("ar").setAttribute("transform", `translate(${Te.toFixed(2)} ${U.toFixed(2)}) rotate(${W(-90, -H, L).toFixed(2)})`);
-  rect(g("sl"), Ee + B, B, -Ee - B / 2, -B / 2, W(5, B / 2, L));
-  rect(g("sr"), Ee + B, B, -B / 2, -B / 2, W(5, B / 2, L));
+  set("al", "transform", `translate(${Te.toFixed(2)} ${U.toFixed(2)}) rotate(${W(0, H, L).toFixed(2)})`);
+  set("ar", "transform", `translate(${Te.toFixed(2)} ${U.toFixed(2)}) rotate(${W(-90, -H, L).toFixed(2)})`);
+  rect(set, "sl", Ee + B, B, -Ee - B / 2, -B / 2, W(5, B / 2, L));
+  rect(set, "sr", Ee + B, B, -B / 2, -B / 2, W(5, B / 2, L));
   const wob = s.wobble && !red ? Math.sin(t * 5) : 1, sh = s.shake && !red ? Math.sin(t * 42) * 3 * s.shake : 0;
-  const hop = s.hop > 0 && !red ? -Math.sin(Math.min(1, (t - s.hopT) / 0.45) * Math.PI) * 14 * s.hop : 0;
-  g("b").setAttribute("transform", `translate(${(80 + sh).toFixed(2)} ${(80 + hop).toFixed(2)}) rotate(${(s.tilt * wob * L).toFixed(2)}) translate(-80 -80)`);
+  const hop = s.hop > 0 && !red ? -Math.sin(Math.min(1, (t - s.hopT) / HOP) * Math.PI) * 14 * s.hop : 0;
+  set("b", "transform", `translate(${(80 + sh).toFixed(2)} ${(80 + hop).toFixed(2)}) rotate(${(s.tilt * wob * L).toFixed(2)}) translate(-80 -80)`);
+}
+
+/** How long a face at rest waits for its next small move, in milliseconds. */
+const REST = 160;
+let frame = 0, rest: ReturnType<typeof setTimeout> | 0 = 0, rested = false;
+function wake() {
+  if (rest) clearTimeout(rest);
+  rest = 0;
+  frame ||= requestAnimationFrame(step);
 }
 
 function step(now: number) {
   const t = now / 1000;
-  for (const [el, { s, mood, look }] of live) {
-    const tg = target(mood());
+  let busy = false, next = REST;
+  for (const [el, { s, mood, look, seen, set }] of live) {
+    if (!seen) continue;
+    const m = target(mood()), tg = { ...m };
     if (look) follow(el, tg, now);
-    const dt = Math.min(0.05, t - (s.last || t));
+    // After a rest the first frame is as long as any other, so nothing jumps.
+    const dt = Math.min(rested ? 0.017 : 0.05, t - (s.last || t));
     s.last = t;
     const k = still.matches ? 1 : 1 - Math.exp(-dt * 9);
-    for (const p of KEYS) s[p] += (tg[p] - s[p]) * k;
+    let off = false;
+    for (const p of KEYS) {
+      s[p] += (tg[p] - s[p]) * k;
+      if (Math.abs(tg[p] - s[p]) > 0.004) off = true;
+      else s[p] = tg[p];
+    }
     s.wobble = tg.wobble;
-    draw(el, s, t);
+    draw(set, s, t);
+    if (still.matches) continue;
+    busy ||= off || !!(m.listen || m.writing || m.wobble || m.shake) || t >= s.blinkAt || t - s.hopT < HOP;
+    next = Math.min(next, (s.blinkAt - t) * 1000);
   }
-  frame = live.size ? requestAnimationFrame(step) : 0;
+  frame = 0;
+  rested = !busy;
+  if (!live.size) return;
+  if (busy) frame = requestAnimationFrame(step);
+  else rest = setTimeout(wake, next);
 }
+
+const sight = typeof IntersectionObserver === "undefined" ? undefined : new IntersectionObserver((all) => {
+  for (const o of all) {
+    const e = live.get(o.target as SVGSVGElement);
+    if (e) e.seen = o.isIntersecting;
+  }
+  wake();
+});
 
 /** Svelte action: animates one mascot svg toward the mood the getter gives. */
 export function animate(el: SVGSVGElement, mood: () => Mood) {
   const start = mood() === "logo" ? "logo" : "neutral";
-  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, hop: 0, hopT: 0, last: 0 }, mood, look: false });
-  if (!frame) frame = requestAnimationFrame(step);
+  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, hop: 0, hopT: -1, last: 0 }, mood, look: false, seen: true, set: parts(el) });
+  sight?.observe(el);
+  wake();
   return {
     update(next: () => Mood) {
       const e = live.get(el);
       if (e) e.mood = next;
+      wake();
     },
     destroy() {
       live.delete(el);
+      sight?.unobserve(el);
     },
   };
 }
@@ -118,6 +168,7 @@ export function watch(el: SVGSVGElement, on: boolean) {
   const set = (look: boolean) => {
     const e = live.get(el);
     if (e) e.look = look;
+    wake();
   };
   set(on);
   return { update: set };
@@ -130,4 +181,5 @@ export function hop(el: SVGSVGElement) {
   e.s.hop = 1;
   e.s.hopT = performance.now() / 1000;
   e.s.face = Math.min(e.s.face, 0.4);
+  wake();
 }
