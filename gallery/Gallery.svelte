@@ -13,7 +13,7 @@
   import { theme } from "../src/theme/theme.svelte.js";
 
   let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), ended = $state(false), broken = $state(false), moves = $state(false);
-  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), order = $state(["Apple", "Pear", "Plum"]);
+  let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), words = $state(""), tells = $state(false), order = $state(["Apple", "Pear", "Plum"]);
   const close = () => (list = false);
 </script>
 
@@ -64,6 +64,7 @@
     <p role="status">{#if left.length < 2}<span>Spelt is gone.</span>{/if}</p>
     <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
     <p><button class="b" disabled={saves} onclick={() => ((saves = true), setTimeout(() => (saves = false), 120))}>Keep it</button></p>
+    <form class="row" onsubmit={(e) => (e.preventDefault(), (tells = true), setTimeout(() => ((tells = false), (words = "")), 120))}><label>For the baker <input bind:value={words} /></label><button class="b" disabled={tells || !words}>Tell him</button></form>
     <p>{#each order as x (x)}<button class="b q" onclick={() => (order = [...order.filter((y) => y !== x), x])}>{x} to the end</button>{/each}</p>
     <p inert={away}><button class="b" onclick={() => ((away = true), turned("Another page"))}>Next page</button></p>
     {#if list}
