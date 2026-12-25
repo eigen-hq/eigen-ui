@@ -130,6 +130,14 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   // A form that comes is ready to type in.
   await page.getByRole("button", { name: "Change the address" }).press("Enter");
   await expect(page.getByRole("radio", { name: "Mill" })).toBeFocused();
+  // Whoever presses twice at once ends up at what came last.
+  await page.getByRole("button", { name: "Throw it out" }).evaluate(async (b: HTMLElement) => {
+    b.focus();
+    b.click();
+    await Promise.resolve();
+    [...document.querySelectorAll("button")].find((x) => x.textContent === "Really?")!.click();
+  });
+  await expect(page.getByRole("button", { name: "Bring it back" })).toBeFocused();
 });
 
 test("a line of news is said once, however it came", async ({ page }) => {

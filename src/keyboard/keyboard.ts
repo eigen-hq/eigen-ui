@@ -62,6 +62,8 @@ export function arrived(el: HTMLElement) {
   if (!gone()) return;
   const field = el.matches("form") ? stops(el)[0] : undefined;
   const picked = field?.matches("[type=radio]") && [...el.querySelectorAll<HTMLInputElement>("[type=radio]:checked")].find((x) => x.name === (field as HTMLInputElement).name);
+  // Pressed again at once: what came first is gone already, and holds no place for what comes now.
+  if (!next?.isConnected) next = undefined;
   next ??= picked || field || el;
   soon();
 }

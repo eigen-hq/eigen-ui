@@ -12,7 +12,7 @@
   import { PRESETS } from "../src/theme/knobs.js";
   import { theme } from "../src/theme/theme.svelte.js";
 
-  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), ended = $state(false), broken = $state(false), moves = $state(false);
+  let tone = $state("Morning"), tab = $state("One"), sheet = $state(false), list = $state(false), done = $state(false), ordered = $state(false), sent = $state(false), posted = $state(false), weighed = $state(false), ended = $state(false), broken = $state(false), moves = $state(false), asks = $state(0);
   let left = $state(["Rye", "Spelt"]), note = $state(false), away = $state(false), saves = $state(false), words = $state(""), tells = $state(false), order = $state(["Apple", "Pear", "Plum"]), week = $state(0), head = $state("");
   const close = () => (list = false);
 </script>
@@ -60,6 +60,7 @@
     <div><h3>What runs for you</h3>{#each ["flour", "salt", "milk", "eggs", "yeast", "sugar", "butter"] as x, i (x)}<div class="row"><button class="b"><b>Every Sunday {x}.</b> <small>{i || !ended ? "At six." : "Ended."}</small></button>{#if !i}{#if ended}<button class="b">Undo</button>{:else}<button class="b" onclick={() => (ended = true)}>End it</button>{/if}{/if}</div>{/each}</div>
     <ul class="row" aria-label="Breads">{#each left as x (x)}<li><button class="b" onclick={() => (left = left.filter((y) => y !== x))}>Throw away {x}</button></li>{/each}</ul>
     <p class="row">{#if !moves}<button class="b" onclick={() => (moves = true)}>Change the address</button>{/if}</p>
+    <p class="row">{#if !asks}<button class="b" onclick={() => asks++}>Throw it out</button>{:else if asks === 1}<button class="b" use:arrived onclick={() => asks++}>Really?</button>{:else}<button class="b" use:arrived onclick={() => (asks = 0)}>Bring it back</button>{/if}</p>
     {#if moves}<form class="row" use:arrived><label><input type="radio" name="to" />Shop</label><label><input type="radio" name="to" checked />Mill</label></form>{/if}
     <p role="status">{#if left.length < 2}<span>Spelt is gone.</span>{/if}</p>
     <p class="row"><button class="b" onclick={() => (note = true)}>Lock</button>{#if note}<span use:lends>Locked <button class="b" onclick={() => (note = false)}>Undo</button></span>{/if}</p>
