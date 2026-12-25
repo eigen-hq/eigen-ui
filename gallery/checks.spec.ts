@@ -55,3 +55,10 @@ test("quiet: an edge around the form, a letter that is a picture, a name cut sho
   await look(tab, found, { lang: "en" });
   expect(found.list()).toEqual([]);
 });
+
+test("quiet: a button that is scrolled out of its window", async ({ page: tab }) => {
+  const found = new Found("Test");
+  await visit(tab, { name: "Test", path: "/test", html: page(`<div role="group" aria-label="Orders" style="padding:20px;background:linear-gradient(#111,#222);color:#fff"><div tabindex="0" role="region" aria-label="List" style="height:140px;overflow:auto"><p style="margin:0 0 6.25rem">Three wait</p><button style="border:0;background:linear-gradient(#fff,#eee);color:#111">Send</button><p style="height:200px">One more</p></div></div>`) });
+  await look(tab, found, { lang: "en" });
+  expect(found.list()).toEqual([]);
+});

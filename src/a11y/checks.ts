@@ -240,7 +240,17 @@ async function wordless<T>(page: Page, then: () => Promise<T>) {
  */
 async function contrast(page: Page, found: Found, tone: string, selectors: string[]) {
   const texts = await page.evaluate(({ selectors, LOGO }) => {
+    // What scrolls shows its middle: past its edge a text is not there, and where it fades out it is on its way.
+    const views = (el: Element) => {
+      const found: { top: number; bottom: number }[] = [];
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+        const cs = getComputedStyle(e), box = e.getBoundingClientRect(), fades = cs.maskImage !== "none" ? 32 : 0;
+        if (/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) found.push({ top: box.top + (e.scrollTop > 1 ? fades : 0), bottom: box.bottom - (e.scrollTop + e.clientHeight < e.scrollHeight - 1 ? fades : 0) });
+      }
+      return found;
+    };
     const rects = (el: Element) => {
+      const inside = views(el);
       const ranges = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).flatMap((n) => {
         const r = document.createRange();
         r.selectNodeContents(n);
@@ -249,6 +259,7 @@ async function contrast(page: Page, found: Found, tone: string, selectors: strin
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) ranges.push(el.getBoundingClientRect());
       return ranges
         .filter((q) => q.width > 2 && q.height > 2 && q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth)
+        .filter((q) => inside.every((v) => q.top >= v.top && q.bottom <= v.bottom))
         .filter((q) => {
           const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
           return hit && (el.contains(hit) || hit.contains(el));
