@@ -85,6 +85,11 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await lock.press("Enter");
   await press(page, "Tab", "Enter");
   await expect(lock).toBeFocused();
+  // Switched off while it saves, and back.
+  const keep = page.getByRole("button", { name: "Keep it" });
+  await keep.press("Enter");
+  await expect(keep).toBeEnabled();
+  await expect(keep).toBeFocused();
   // Another page is said, and the keyboard is on it.
   await page.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(page.getByRole("status")).toHaveText("Another page");

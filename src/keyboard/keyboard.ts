@@ -59,12 +59,22 @@ export function lends(el: HTMLElement) {
 // keyboard back to the top when the button that has it goes; a screen reader
 // starts over with the page. Here it stays in the nearest box that is left.
 let path: Element[] = [];
-const gone = (box?: Element) => !!path[0] && !path[0].isConnected && (!box || path.includes(box)) && (!document.activeElement || document.activeElement === document.body);
+const nobody = () => !document.activeElement || document.activeElement === document.body;
+const gone = (box?: Element) => !!path[0] && !path[0].isConnected && (!box || path.includes(box)) && nobody();
 addEventListener("focusin", (e) => (path = e.composedPath().filter((x) => x instanceof Element)), true);
 // Pressing where nothing can be pressed puts it down on purpose.
 addEventListener("pointerdown", (e) => e.composedPath().some((x) => x instanceof Element && x.matches(CAN)) || (path = []), true);
 let look: ReturnType<typeof setTimeout> | undefined;
-new MutationObserver(() => {
+/** Switched off while it had the keyboard, such as a button that saves. */
+let busy: HTMLElement | undefined;
+new MutationObserver((all) => {
+  for (const m of all) {
+    if (m.type !== "attributes" || !(m.target instanceof HTMLElement)) continue;
+    const off = m.target.matches(":disabled");
+    if (off && m.target === path[0]) busy = m.target;
+    // It can be pressed again: whoever pressed it goes on from there.
+    else if (!off && m.target === busy) (nobody() && path[0] === busy && busy.focus({ preventScroll: true }), (busy = undefined));
+  }
   if (look || !gone()) return;
   // First whoever took it away may put the keyboard somewhere better.
   look = setTimeout(() => {
@@ -76,7 +86,7 @@ new MutationObserver(() => {
     if (!to.matches(CAN)) to.tabIndex = -1;
     to.focus({ preventScroll: true });
   }, 50);
-}).observe(document, { childList: true, subtree: true });
+}).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
 
 /**
  * Svelte action for a role="menu" with its role="menuitem"s, on the list while

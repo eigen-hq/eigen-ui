@@ -328,7 +328,8 @@ export async function parts(page: Page, found: Found, scope: string | undefined,
  * Everything fits. An interface clips what does not, so a scroll bar never
  * tells: each word and button is held against the boxes around it. Fine is
  * what is shortened with "..." on purpose, a row that scrolls such as tabs,
- * and what needs both directions (tables, code, drawings). A line that lies
+ * and what needs both directions (tables, code, drawings, and a plan that says
+ * so: role=region with a name and tabindex=0, so the keyboard scrolls it). A line that lies
  * wholly below the edge of its box is a problem only if it showed before:
  * rest is what this said of the page as it was.
  */
@@ -352,7 +353,7 @@ async function clipped(page: Page, scope: string | undefined) {
       return r.right > innerWidth + 2 || r.left < -2 ? "cut" : "";
     };
     for (const el of document.querySelector(scope ?? "body")!.querySelectorAll("*")) {
-      if (el.closest("[aria-hidden=true], [inert], .vh, table, pre, svg, [role=img]") || !seen(el)) continue;
+      if (el.closest("[aria-hidden=true], [inert], .vh, table, pre, svg, [role=img], [role=region][aria-label][tabindex='0']") || !seen(el)) continue;
       const words = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).flatMap((n) => {
         const r = document.createRange();
         r.selectNodeContents(n);
