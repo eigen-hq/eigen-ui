@@ -66,11 +66,14 @@ function listen() {
 }
 declare const ears: Ears;
 
+/** What a test says of a press or a field: only how long it waits for it matters here. */
+type How = { timeout?: number };
+
 /** With Tab and the arrows to what is to be pressed or filled in; the frame it is in. */
-async function go(target: Locator): Promise<Frame> {
+async function go(target: Locator, { timeout }: How = {}): Promise<Frame> {
   const page = target.page();
   // What is switched off is no stop, and what is hidden neither.
-  await expect(target).toBeEnabled();
+  await expect(target).toBeEnabled({ timeout });
   await expect(target).toBeVisible();
   const el = await target.elementHandle(), frame = (await el?.ownerFrame()) ?? page.mainFrame();
   await frame.evaluate(listen);
@@ -106,10 +109,10 @@ function listens(page: Page) {
 }
 
 /** A press there, and what comes of it for someone who only listens. */
-async function press(target: Locator) {
+async function press(target: Locator, how?: How) {
   const page = target.page();
   listens(page);
-  const frame = await go(target);
+  const frame = await go(target, how);
   const kind = await frame.evaluate(() => {
     ears.here = true;
     const on = document.activeElement!;
@@ -158,25 +161,25 @@ export async function byKeys(browser: Browser, answers = 8000): Promise<() => vo
   const hands = Object.getPrototypeOf(page.locator("body")) as Locator;
   await page.close();
   const { click, tap, check, uncheck, fill, pressSequentially, selectOption } = hands;
-  hands.click = hands.tap = function () {
-    return press(this);
+  hands.click = hands.tap = function (how) {
+    return press(this, how);
   };
-  hands.check = async function () {
-    if (!(await this.isChecked())) await press(this);
+  hands.check = async function (how) {
+    if (!(await this.isChecked(how))) await press(this, how);
   };
-  hands.uncheck = async function () {
-    if (await this.isChecked()) await press(this);
+  hands.uncheck = async function (how) {
+    if (await this.isChecked(how)) await press(this, how);
   };
   hands.fill = async function (...what) {
-    await go(this);
+    await go(this, what[1]);
     await fill.apply(this, what);
   };
   hands.pressSequentially = async function (...what) {
-    await go(this);
+    await go(this, what[1]);
     await pressSequentially.apply(this, what);
   };
   hands.selectOption = async function (...what) {
-    await go(this);
+    await go(this, what[1]);
     return selectOption.apply(this, what);
   };
   return () => {
