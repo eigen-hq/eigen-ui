@@ -69,7 +69,7 @@ declare global {
       example(el: Element): string;
       inFrame(el: Element): boolean;
       seen(el: Element): boolean;
-      walk: { on?: Element; look?: string; been: Set<Element>; same: Element[] };
+      walk: { on?: Element; look?: string; parts?: number; been: Set<Element>; same: Element[] };
     };
   }
 }
@@ -488,7 +488,10 @@ export async function walk(page: Page, found: Found) {
       // In a field the caret shows where the keyboard is.
       if (w.on?.isConnected && w.on !== on && !w.on.matches("textarea, input:not([type=range], [type=checkbox], [type=radio], [type=file], [type=color])") && look(w.on) === w.look) w.same.push(w.on);
       if (!on || on === document.body) return { end: true };
+      // A date is filled in part by part: day, month and year are stops of their own in one field.
+      if (w.on === on && on.matches("[type=date], [type=time], [type=datetime-local], [type=month], [type=week]") && (w.parts = (w.parts ?? 0) + 1) < 8) return {};
       if (w.on === on) return { end: true, trapped: say(on) };
+      w.parts = 0;
       if (w.been.has(on)) return { end: true, ...(on === [...w.been][0] ? {} : { trapped: say(on) }) };
       w.been.add(on);
       w.on = on;
