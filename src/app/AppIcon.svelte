@@ -6,7 +6,7 @@
   import type { Snippet } from "svelte";
   import type { Logo } from "./logos.js";
   let { title, mark, size = 56, tip, class: cls = "", children }: { title: string; mark?: Logo; size?: number | string; /** What the pointer reads, if anything. */ tip?: string; class?: string; children?: Snippet } = $props();
-  const initials = $derived(title.trim().split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase());
+  const initials = $derived(title.replace(/[()]/g, "").trim().split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase());
   const hex = $derived(mark && "hex" in mark ? mark.hex : undefined);
 </script>
 
