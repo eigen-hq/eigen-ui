@@ -59,7 +59,12 @@ test("what opens keeps the keyboard and gives it back, through a menu too", asyn
   const more = page.getByRole("button", { name: "More" }), sheet = page.getByRole("dialog");
   await more.focus();
   await press(page, "Enter", "ArrowDown", "Enter");
-  await expect(sheet).toBeFocused();
+  // It starts at its name, and before that is only its end.
+  const name = sheet.getByRole("heading", { name: "A sheet" });
+  await expect(name).toBeFocused();
+  await press(page, "Shift+Tab");
+  expect(await on(page)).toBe("Little");
+  await name.focus();
   await press(page, "Tab", "Tab");
   expect(await on(page)).toBe("Little");
   await press(page, "Tab"); // the choice is its last stop
@@ -75,17 +80,21 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.goto("/");
   const line = page.locator("body > [role=status]");
   await page.getByRole("button", { name: "Do it" }).press("Enter");
-  expect(await on(page)).toBe("Done");
-  await expect(line).toHaveText("Done");
+  // A box says what is in it, as its name for as long as it has the keyboard.
+  const place = page.locator(":focus");
+  await expect(place).toHaveText("Done");
+  await expect(place).toHaveAccessibleName("Done");
   // The corner the button stood in has another button: the keyboard is there, and the row says the answer.
+  const corner = page.getByRole("group", { name: "Flour" }).locator("> span").last();
   await page.getByRole("button", { name: "Yes" }).press("Enter");
-  await expect(page.getByRole("group", { name: "Flour" }).locator("span").last()).toBeFocused();
-  await expect(line).toHaveText("It is on its way. Stop it Details");
+  await expect(corner).toBeFocused();
+  await expect(corner).toHaveAccessibleName("It is on its way. Stop it. Details");
   // The same place a second time.
   await page.getByRole("button", { name: "Stop it" }).press("Enter");
-  await expect(line).toHaveText("Order more? Yes Details");
+  await expect(corner).toHaveAccessibleName("Order more? Yes. Details");
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(line).toHaveText("Saved");
+  await expect(corner).not.toHaveAttribute("aria-label");
   // Gone without anything in its place: the box around it has the keyboard.
   await page.getByRole("button", { name: "Throw away Spelt" }).press("Enter");
   await expect(page.getByRole("list", { name: "Breads" })).toBeFocused();
@@ -120,6 +129,9 @@ test("a line of news is said once, however it came", async ({ page }) => {
   await expect(page.locator("body > [role=status]")).toHaveText("It went to the mill.");
   // It holds its tongue itself, and speaks again when it changes later.
   await expect(line).not.toHaveAttribute("aria-live");
+  // What went wrong too, in its order and without its buttons, whatever was said a moment ago.
+  await page.getByRole("button", { name: "Call the mill" }).press("Enter");
+  await expect(page.locator("body > [role=status]")).toHaveText("The mill does not answer. It may be closed. Try it after lunch.");
 });
 
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {

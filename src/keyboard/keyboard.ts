@@ -18,18 +18,25 @@ function giveBack(box: HTMLElement, from: Element | null) {
 
 /**
  * Svelte action for what opens over the page: it takes the keyboard, keeps it
- * while it is open and gives it back to what opened it. The element needs
- * tabindex="-1"; a field with data-first has the keyboard first. loose: the
- * page behind stays in use.
+ * while it is open and gives it back to what opened it. It starts at a field
+ * with data-first, or else at its heading: a screen reader says which dialog
+ * this is and goes on from its top, where on the box itself some of them read
+ * out everything in it as one word. Without either the element needs
+ * tabindex="-1". loose: the page behind stays in use.
  */
 export function dialog(box: HTMLElement, loose = false) {
   const at = document.activeElement, menu = at?.closest("[role=menu]"), from = (menu && opener.get(menu)) ?? at;
-  (box.querySelector<HTMLElement>("[data-first]") ?? box).focus({ preventScroll: true });
+  const head = [...box.querySelectorAll<HTMLElement>("h1, h2, h3")].find((x) => x.checkVisibility({ visibilityProperty: true }));
+  const first = box.querySelector<HTMLElement>("[data-first]") ?? head ?? box;
+  if (first === head && first.tabIndex < 0) first.tabIndex = -1;
+  first.focus({ preventScroll: true });
   const tab = (e: KeyboardEvent) => {
     if (e.key !== "Tab" || e.defaultPrevented) return;
     const all = stops(box), last = all.at(-1), on = document.activeElement;
     if (!last) return e.preventDefault();
-    const to = e.shiftKey ? (on === all[0] || on === box ? last : undefined) : on === last ? all[0] : undefined;
+    // Back from where it started, before its first stop, is round the other way.
+    const top = on === all[0] || (!!on && !all.includes(on as HTMLElement) && !(all[0]!.compareDocumentPosition(on) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const to = e.shiftKey ? (top ? last : undefined) : on === last ? all[0] : undefined;
     if (to) (e.preventDefault(), to.focus());
   };
   if (!loose) {
@@ -42,31 +49,56 @@ export function dialog(box: HTMLElement, loose = false) {
 /** Svelte action: what took the place of the button just pressed takes the keyboard and is read out. */
 export function arrived(el: HTMLElement) {
   if (!gone()) return;
-  take(el);
+  next ??= el;
+  soon();
 }
-/** The keyboard goes there. A box that is no button says what stands in it, such as "Done": some screen readers only name it. */
+/**
+ * The keyboard goes there. A box that is no button says what stands in it,
+ * such as "Done", as its name for as long as it has the keyboard: without one
+ * a screen reader says nothing, or all of it as one word, and again whenever
+ * something in it changes.
+ */
 function take(el: HTMLElement, about: Element = el) {
   const box = el.tabIndex < 0 && !el.matches(PRESS);
   if (box) el.tabIndex = -1;
+  const text = !box || el.matches("main") ? "" : words(about).length <= 160 ? words(about) : words(el);
+  const named = el.matches("[aria-label], [aria-labelledby]");
+  if (text && !named) {
+    // A name belongs to something, and these are nothing yet.
+    const role = !el.hasAttribute("role") && el.matches("div, span, p, b, strong, small");
+    if (role) el.setAttribute("role", "group");
+    el.setAttribute("aria-label", brief(text));
+    el.addEventListener("blur", () => (el.removeAttribute("aria-label"), role && el.removeAttribute("role")), { once: true });
+  }
   el.focus({ preventScroll: true });
-  const text = !box ? "" : words(about).length <= 160 ? words(about) : words(el);
   // A whole section is no answer, a live region speaks for itself, and the page may have said it better.
-  if (text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
+  if (named && text && text.length <= 160 && !el.closest(LIVE) && !about.querySelector(LIVE) && Date.now() - lately > 1000) tell(text);
+}
+/** As many of its sentences as one listens to; the rest is there to read. */
+function brief(text: string) {
+  if (text.length <= 160) return text;
+  const start = text.slice(0, 160), end = Math.max(...[". ", "? ", "! ", ": "].map((x) => start.lastIndexOf(x)));
+  return end > 20 ? start.slice(0, end + 1) : `${start.slice(0, start.lastIndexOf(" "))} …`;
 }
 const LIVE = "[role=status], [role=alert], [role=log], [aria-live]";
-/** What a screen reader finds there, a longer text only as far as it takes to know that it is long. */
-function words(el: Element, all = true) {
+const HIDDEN = "[aria-hidden=true], script, style";
+/** What a screen reader finds there, a longer text only as far as it takes to know that it is long. What stands apart is a sentence apart. */
+function words(el: Element, without = HIDDEN) {
   const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let out = "";
-  while (out.length < 400 && texts.nextNode()) {
+  let out = "", was: Element | null = null;
+  while (out.length < LONG && texts.nextNode()) {
     const text = texts.currentNode.nodeValue!.trim(), at = texts.currentNode.parentElement!;
-    if (text && !at.closest(all ? HIDDEN : `${HIDDEN}, a, button, .vh`) && at.checkVisibility({ visibilityProperty: true })) out += ` ${text}`;
+    if (!text || at.closest(without) || !at.checkVisibility({ visibilityProperty: true })) continue;
+    let box = at;
+    while (box !== el && /^(inline|contents)$/.test(getComputedStyle(box).display)) box = box.parentElement!;
+    out += `${was && box !== was && !/[.,:;!?…]$/.test(out) ? "." : ""} ${text}`;
+    was = box;
   }
   return out.replace(/\s+/g, " ").replace(/ (?=[.,:;!?)])/g, "").trim();
 }
-const HIDDEN = "[aria-hidden=true], script, style";
+const LONG = 600;
 /** Whether it holds more than ways on: "Yes" and "No" alone do not say what they are about. */
-const tells = (el: Element) => !!words(el, false);
+const tells = (el: Element) => !!words(el, `${HIDDEN}, a, button, .vh`);
 
 /** Svelte action for what comes and goes by itself, such as a note with "Undo" in it: the keyboard goes back to where it was before. */
 export function lends(el: HTMLElement) {
@@ -89,6 +121,8 @@ addEventListener("focusin", (e) => (path = e.composedPath().filter((x) => x inst
 // Pressing where nothing can be pressed puts it down on purpose.
 addEventListener("pointerdown", (e) => e.composedPath().some((x) => x instanceof Element && x.matches(CAN)) || (path = []), true);
 let look: ReturnType<typeof setTimeout> | undefined;
+/** What took the place of the button just pressed. */
+let next: HTMLElement | undefined;
 /** Switched off while it had the keyboard, such as a button that saves. */
 let busy: HTMLElement | undefined;
 new MutationObserver((all) => {
@@ -105,18 +139,25 @@ new MutationObserver((all) => {
     // It can be pressed again: whoever pressed it goes on from there.
     else if (!off && m.target === busy) (nobody() && path[0] === busy && busy.focus({ preventScroll: true }), (busy = undefined));
   }
-  if (look || !gone()) return;
-  // First whoever took it away may put the keyboard somewhere better.
-  look = setTimeout(() => {
-    look = undefined;
+  if (gone()) soon();
+}).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
+/**
+ * First whoever took it away may put the keyboard somewhere better. The
+ * moment is for screen readers, too: one that hears of the new place together
+ * with the end of the old one says neither.
+ */
+function soon() {
+  look ??= setTimeout(() => {
+    const to = next;
+    look = next = undefined;
     if (!gone()) return;
+    if (to?.isConnected) return take(to);
     // An emptied corner of a row is no place to be: the row is. What is read out says what it is about.
     const here = path.filter((x) => x.isConnected && x.checkVisibility({ visibilityProperty: true }) && !x.closest("[inert]") && words(x));
-    const near = here[0];
-    const to = near && near !== document.body && near !== document.documentElement ? near : document.querySelector("main[tabindex]");
-    if (to instanceof HTMLElement) take(to, here.find(tells));
+    const near = here[0] && here[0] !== document.body && here[0] !== document.documentElement ? here[0] : document.querySelector("main[tabindex]");
+    if (near instanceof HTMLElement) take(near, here.find(tells));
   }, 50);
-}).observe(document, { childList: true, subtree: true, attributeFilter: ["disabled"] });
+}
 
 /**
  * Svelte action for a role="menu" with its role="menuitem"s, on the list while
@@ -217,13 +258,15 @@ export function say(text: string) {
 // A line of news (role="status") that comes with its words already in it is
 // read by some screen readers only: they follow what stood there before. Here
 // each is said once, by the line above that always stands there.
-const NEWS = "[role=status], [aria-live=polite]";
+// Something wrong (role="alert") is said by all of them, but some mix up its
+// paragraphs and read its buttons along: it goes the same way, and always.
+const NEWS = "[role=status], [aria-live=polite]", WRONG = "[role=alert]";
 function news(added: HTMLElement) {
   // A whole page that comes brings its own lines along: they are no news.
-  const el = added.matches(NEWS) ? added : (added.textContent?.length ?? 0) <= 240 ? added.querySelector<HTMLElement>(NEWS) : null;
-  if (!el || el === said || el.ariaBusy === "true" || el.parentElement?.closest(LIVE) || Date.now() - lately < 1000) return;
-  const text = el.getAttribute("aria-label") || words(el);
-  if (!text || text.length > 300) return;
+  const el = added.matches(`${NEWS}, ${WRONG}`) ? added : (added.querySelector<HTMLElement>(WRONG) ?? ((added.textContent?.length ?? 0) <= 240 ? added.querySelector<HTMLElement>(NEWS) : null));
+  if (!el || el === said || el.ariaBusy === "true" || el.parentElement?.closest(LIVE) || (!el.matches(WRONG) && Date.now() - lately < 1000)) return;
+  const text = el.getAttribute("aria-label") || words(el, `${HIDDEN}, button, a.b`);
+  if (!text || text.length >= LONG) return;
   const live = el.getAttribute("aria-live");
   el.setAttribute("aria-live", "off");
   setTimeout(() => (live ? el.setAttribute("aria-live", live) : el.removeAttribute("aria-live")), 500);

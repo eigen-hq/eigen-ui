@@ -113,7 +113,7 @@ strong {
   outline-offset: 2px;
 }
 /* The page itself has the keyboard only so that a reader goes on from there: nothing to press. */
-main[tabindex="-1"]:focus-visible {
+:is(main, h1, h2, h3)[tabindex="-1"]:focus-visible {
   outline: 0;
 }
 /* Letters that are a picture, not words: initials, an app's letter, a key to press. Screen readers leave them out. */
