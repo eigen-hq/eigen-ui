@@ -80,7 +80,7 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await page.goto("/");
   const line = page.locator("body > [role=status]");
   await page.getByRole("button", { name: "Do it" }).press("Enter");
-  // A box says what is in it, as its name for as long as it has the keyboard.
+  // A box says what is in it, as its name for as long as it has the keyboard; its buttons come up on the way on.
   const place = page.locator(":focus");
   await expect(place).toHaveText("Done");
   await expect(place).toHaveAccessibleName("Done");
@@ -88,10 +88,10 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   const corner = page.getByRole("group", { name: "Flour" }).locator("> span").last();
   await page.getByRole("button", { name: "Yes" }).press("Enter");
   await expect(corner).toBeFocused();
-  await expect(corner).toHaveAccessibleName("It is on its way. Stop it. Details");
+  await expect(corner).toHaveAccessibleName("It is on its way.");
   // The same place a second time.
   await page.getByRole("button", { name: "Stop it" }).press("Enter");
-  await expect(corner).toHaveAccessibleName("Order more? Yes. Details");
+  await expect(corner).toHaveAccessibleName("Order more?");
   await page.getByRole("button", { name: "Save" }).press("Enter");
   await expect(line).toHaveText("Saved");
   await expect(corner).not.toHaveAttribute("aria-label");
@@ -117,9 +117,13 @@ test("what a press replaces keeps the keyboard, and what nobody sees is said", a
   await expect(page.getByRole("button", { name: /to the end$/ }).last()).toHaveText("Apple to the end");
   await expect(first).toBeFocused();
   // Another page is said, and the keyboard is where it begins.
+  const head = page.getByRole("heading", { level: 1 });
+  await head.evaluate((h) => h.setAttribute("aria-busy", "true"));
   await page.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(line).toHaveText("Another page");
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("main")).toBeFocused();
+  await head.evaluate((h) => h.removeAttribute("aria-busy")); // it has loaded
+  await expect(head).toBeFocused();
   // A form that comes is ready to type in.
   await page.getByRole("button", { name: "Change the address" }).press("Enter");
   await expect(page.getByRole("radio", { name: "Mill" })).toBeFocused();
@@ -143,6 +147,12 @@ test("a line of news is said once, however it came", async ({ page }) => {
     return new Promise((r) => setTimeout(() => r([next.querySelector("[role=status]")!.getAttribute("aria-live"), document.querySelector("body > [role=status]")!.textContent!.slice(0, 8)]), 200));
   });
   expect(came).toEqual(["off", "The mill"]);
+  // Where the button went and the keyboard is on its box, the news is what the box says: not twice.
+  await page.goto("/");
+  await page.getByRole("button", { name: "Post it" }).press("Enter");
+  await expect(page.locator(":focus")).toHaveAccessibleName("It is in the post.");
+  await page.waitForTimeout(150);
+  await expect(page.locator("body > [role=status]")).toHaveText("");
 });
 
 test("nothing takes the keyboard from who has not touched it", async ({ page }) => {
