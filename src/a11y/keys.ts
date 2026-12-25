@@ -121,7 +121,8 @@ async function press(target: Locator) {
   if (kind && !["checkbox", "button", "submit", "reset", "image", "file", "color"].includes(kind)) return;
   const before = await hears(page, frame), pages = page.context().pages().length;
   // The browser itself says that it asks for a file, or keeps one, and who else takes over, such as the phone.
-  const asked = asks.get(page), away = await frame.evaluate(() => /^(tel|mailto|sms):/.test(document.activeElement?.getAttribute("href") ?? ""));
+  // So it does where a link leads down the same page: Tab goes on from there, though nothing has the keyboard.
+  const asked = asks.get(page), away = await frame.evaluate(() => /^(tel|mailto|sms):|^#./.test(document.activeElement?.getAttribute("href") ?? ""));
   await page.keyboard.press(kind === "checkbox" ? "Space" : "Enter");
   const wrong = async () => {
     const now = await hears(page, frame);
