@@ -123,7 +123,7 @@ export function derive(T: Knobs, dark: boolean, more = false): Look {
   v["--line"] = inkA(la);
   v["--hl"] = inkA(la * 0.62);
   v["--hl3"] = inkA(la * 2.1);
-  v["--link"] = acc === "ink" || acc === "mix" ? "var(--ink)" : oklch(read(c.accent!, d ? [...on, N(sf + 0.07)] : on, text)); // also in a quote, shaded on a sheet
+  v["--link"] = acc === "ink" || acc === "mix" ? "var(--ink)" : oklch(read(c.accent!, [...on, N(sf + (d ? 0.07 : -0.05))], text)); // also in a quote, shaded on a sheet
   v["--font"] = `'${s("font")} Variable', '${s("font")}', system-ui, sans-serif`;
   v["--fw-h"] = String(n("fw"));
   v["--lh"] = String(n("lh"));
