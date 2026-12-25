@@ -17,7 +17,7 @@ const dark1: Record<string, string> = {
   "--app-mono": "oklch(0.516 0.004 265)", "--primary": "oklch(0.958 0.002 265)", "--on-primary": "oklch(0.200 0.000 0)",
   "--s1": "4px", "--s2": "8px", "--s3": "12px", "--s4": "16px", "--s5": "20px", "--s8": "32px", "--r-sm": "8px", "--r-md": "12px", "--r-lg": "20px",
   "--r-screen": "32px", "--r-btn": "999px", "--r-pill": "999px", "--blur": "24px", "--nav-w": "248px", "--k": "1.0000",
-  "--hl": "oklch(0.958 0.002 265 / 0.124)", "--hl3": "oklch(0.958 0.002 265 / 0.420)", "--link": "oklch(0.648 0.140 262)",
+  "--hl": "oklch(0.958 0.002 265 / 0.124)", "--hl3": "oklch(0.958 0.002 265 / 0.420)", "--link": "oklch(0.660 0.140 262)",
   "--fw-h": "700", "--lh": "1.45", "--pulse": "1.6s", "--dur": "300ms",
   "--shadow-sm": "0 1px 2px #0000004d,0 12px 32px #00000066", "--shadow-lg": "0 1px 2px #00000066,0 20px 44px #00000080", "--ease": "cubic-bezier(.22,.8,.26,1)",
   "--grad": "linear-gradient(90deg in oklch,oklch(0.700 0.152 158.0),oklch(0.700 0.137 259.6),oklch(0.700 0.179 76.9),oklch(0.700 0.201 22.1),oklch(0.700 0.152 158.0))",
