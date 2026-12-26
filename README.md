@@ -20,6 +20,7 @@ or a person's data.
 | `@cell/ui/keyboard` | What a keyboard and a screen reader expect. Loading it makes every `role="radiogroup"` and `role="tablist"` one stop for Tab, walked with the arrow keys. When the button that has the keyboard goes, the keyboard stays in the nearest box that is left with something in it, and what stands there is its name until the keyboard moves on. A line with `role="status"` is said however it came, a `role="alert"` in its order and without its buttons. A press that changes nothing but the page's headline, such as "next week", is answered with the headline. Actions: `dialog` (takes the keyboard, starts at its heading or a field with `data-first`, and gives it back), `menu`, `arrived` (what a press put there; a form at its first field), `lends` (a note that goes by itself). `say` speaks to a screen reader, `turned` after a page changed, and the keyboard goes to its heading, `skip` takes the keyboard there past a menu |
 | `@cell/ui/a11y` | For tests only: what every interface is checked for against WCAG 2.2 AA |
 | `@cell/ui/newest` | Overlapping loads: only the newest answer counts, reloads run one at a time |
+| `@cell/ui/holds` | The place of what is still read: a part keeps the height it had last time until it is ready, so nothing under it moves |
 | `@cell/ui/dictation`, `@cell/ui/qr` | Speech to WAV while it grows; QR codes |
 
 ```ts
