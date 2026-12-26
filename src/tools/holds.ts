@@ -3,7 +3,8 @@
 // when it comes. Where nobody was before, a guess stands in.
 import type { Attachment } from "svelte/attachments";
 
-type Seen = Record<string, [width: number, height: number]>;
+/** The width it had to fill, the height it took, and how much of that width. */
+type Seen = Record<string, [width: number, height: number, own?: number]>;
 const KEY = "cell.room";
 /** The oldest go first: every app and task somebody opens has parts of its own. */
 const MANY = 300;
@@ -20,13 +21,13 @@ function seen(): Seen {
 }
 let soon: ReturnType<typeof setTimeout> | undefined;
 /** Parts written again go to the end, so the first ones are those nobody opened for long. */
-export function put(all: Seen, key: string, width: number, height: number, many = MANY) {
+export function put(all: Seen, key: string, width: number, height: number, own = width, many = MANY) {
   delete all[key];
-  all[key] = [width, height];
+  all[key] = [width, height, own];
   for (const old of Object.keys(all).slice(0, -many)) delete all[old];
 }
-function note(key: string, width: number, height: number) {
-  put(seen(), key, width, height);
+function note(key: string, width: number, height: number, own?: number) {
+  put(seen(), key, width, height, own);
   clearTimeout(soon);
   soon = setTimeout(write, 300);
 }
@@ -60,14 +61,21 @@ export function gives(key: string) {
  */
 export function holds(key: string, ready: boolean, guess = 0): Attachment<HTMLElement> {
   return (node) => {
-    const width = () => Math.round(node.getBoundingClientRect().width);
+    // Of what it stands in: some parts are only as wide as their words, and those come later.
+    const width = () => {
+      let at: Element | null = node.parentElement;
+      while (at && !at.getBoundingClientRect().width) at = at.parentElement; // one with display: contents has none
+      return Math.round((at ?? node).getBoundingClientRect().width);
+    };
     if (!ready) {
-      node.style.minHeight = `${roomOf(key, guess, width())}px`;
-      return () => (node.style.minHeight = "");
+      const w = width(), own = tookAt(seen()[key], w) === undefined ? undefined : seen()[key]?.[2];
+      node.style.minHeight = `${roomOf(key, guess, w)}px`;
+      if (own) node.style.minWidth = `min(100%, ${own}px)`;
+      return () => (node.style.minHeight = node.style.minWidth = "");
     }
     const look = new ResizeObserver(() => {
-      const w = width(), h = Math.round(node.getBoundingClientRect().height);
-      if (w) note(key, w, h);
+      const w = width(), { width: own, height: h } = node.getBoundingClientRect();
+      if (own) note(key, w, Math.round(h), Math.floor(own));
     });
     look.observe(node);
     return () => look.disconnect();
