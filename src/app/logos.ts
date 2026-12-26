@@ -18,10 +18,12 @@ export type Logo = { url: string } | { own?: true; path: string; hex: string; ti
 /** Logos that are files, by name. Each address is written out: a bundler finds the file only so. */
 export const files: ReadonlyMap<string, string> = new Map([
   ["bookstack", new URL("./logos/bookstack.svg", import.meta.url).href],
+  ["documenso", new URL("./logos/documenso.svg", import.meta.url).href],
   ["etherpad", new URL("./logos/etherpad.svg", import.meta.url).href],
   ["forgejo", new URL("./logos/forgejo.svg", import.meta.url).href],
   ["hedgedoc", new URL("./logos/hedgedoc.svg", import.meta.url).href],
   ["hermes", new URL("./logos/hermes.svg", import.meta.url).href],
+  ["kaneo", new URL("./logos/kaneo.svg", import.meta.url).href],
   ["langfuse", new URL("./logos/langfuse.svg", import.meta.url).href],
   ["memos", new URL("./logos/memos.svg", import.meta.url).href],
   ["nextcloud", new URL("./logos/nextcloud.svg", import.meta.url).href],
