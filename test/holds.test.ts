@@ -11,8 +11,8 @@ test("a part's height is remembered for the width it had", () => {
 
 test("only parts seen lately are kept", () => {
   const all = {};
-  for (const key of ["a", "b", "c"]) put(all, key, 100, 10, 3);
-  put(all, "a", 100, 20, 3); // seen again, so b is the oldest now
-  put(all, "d", 100, 10, 3);
-  assert.deepEqual(all, { c: [100, 10], a: [100, 20], d: [100, 10] });
+  for (const key of ["a", "b", "c"]) put(all, key, 100, 10, 100, 3);
+  put(all, "a", 100, 20, 60, 3); // seen again, so b is the oldest now
+  put(all, "d", 100, 10, 100, 3);
+  assert.deepEqual(all, { c: [100, 10, 100], a: [100, 20, 60], d: [100, 10, 100] });
 });
