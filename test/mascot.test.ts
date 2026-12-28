@@ -50,6 +50,11 @@ test("a face at rest draws a few times a second, and every frame while it moves"
   run(2);
   a.update(() => "think");
   assert.equal(run(1), 60, "one that thinks is drawn in every frame");
+  a.update(() => "hello");
+  assert.equal(run(2), 120, "a greeting waves");
+  run(3);
+  const greeted = run(20) / 20;
+  assert.ok(greeted > 5 && greeted < 14, `${greeted} a second once it has greeted`);
   a.destroy();
   run(1);
   assert.equal(run(1), 0, "nothing runs without a face");

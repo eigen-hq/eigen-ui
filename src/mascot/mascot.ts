@@ -23,9 +23,9 @@ export const MOODS = {
 } as const;
 export type Mood = keyof typeof MOODS;
 
-const KEYS = ["face", "eyeW", "eyeH", "eyeY", "eyeL", "eyeR", "lx", "ly", "smile", "mouth", "tilt", "shake", "writing", "listen"] as const;
-type Pose = Record<(typeof KEYS)[number] | "wobble", number>;
-type State = Pose & { seed: number; blinkAt: number; hop: number; hopT: number; last: number };
+const KEYS = ["face", "eyeW", "eyeH", "eyeY", "eyeL", "eyeR", "lx", "ly", "smile", "mouth", "tilt", "shake", "writing", "listen", "wobble"] as const;
+type Pose = Record<(typeof KEYS)[number], number>;
+type State = Pose & { seed: number; blinkAt: number; /** Seconds a greeting still waves. */ waves: number; hop: number; hopT: number; last: number };
 
 function target(m: Mood): Pose {
   const o = MOODS[m] as Partial<Pose>;
@@ -72,7 +72,8 @@ function parts(el: SVGSVGElement): Face["set"] {
   };
 }
 
-const BLINK = 0.14, HOP = 0.45;
+// A greeting waves this long once it is in sight, then the head stays tilted: a page stays open all day.
+const BLINK = 0.14, HOP = 0.45, WAVES = 3;
 function draw(set: Face["set"], s: State, t: number) {
   const red = still.matches, L = s.face;
   const blink = red || t < s.blinkAt ? 1 : Math.min(1, Math.abs(t - s.blinkAt - 0.07) / 0.07);
@@ -92,7 +93,7 @@ function draw(set: Face["set"], s: State, t: number) {
   set("ar", "transform", `translate(${Te.toFixed(2)} ${U.toFixed(2)}) rotate(${W(-90, -H, L).toFixed(2)})`);
   rect(set, "sl", Ee + B, B, -Ee - B / 2, -B / 2, W(5, B / 2, L));
   rect(set, "sr", Ee + B, B, -B / 2, -B / 2, W(5, B / 2, L));
-  const wob = s.wobble && !red ? Math.sin(t * 5) : 1, sh = s.shake && !red ? Math.sin(t * 42) * 3 * s.shake : 0;
+  const wob = red ? 1 : W(1, Math.sin(t * 5), s.wobble), sh = s.shake && !red ? Math.sin(t * 42) * 3 * s.shake : 0;
   const hop = s.hop > 0 && !red ? -Math.sin(Math.min(1, (t - s.hopT) / HOP) * Math.PI) * 14 * s.hop : 0;
   set("b", "transform", `translate(${(80 + sh).toFixed(2)} ${(80 + hop).toFixed(2)}) rotate(${(s.tilt * wob * L).toFixed(2)}) translate(-80 -80)`);
 }
@@ -116,6 +117,8 @@ function step(now: number) {
     // After a rest the first frame is as long as any other, so nothing jumps.
     const dt = Math.min(rested ? 0.017 : 0.05, t - (s.last || t));
     s.last = t;
+    s.waves = m.wobble ? s.waves - dt : WAVES;
+    if (s.waves <= 0) tg.wobble = 0;
     const k = still.matches ? 1 : 1 - Math.exp(-dt * 9);
     let off = false;
     for (const p of KEYS) {
@@ -123,10 +126,9 @@ function step(now: number) {
       if (Math.abs(tg[p] - s[p]) > 0.004) off = true;
       else s[p] = tg[p];
     }
-    s.wobble = tg.wobble;
     draw(set, s, t);
     if (still.matches) continue;
-    busy ||= off || !!(m.listen || m.writing || m.wobble || m.shake) || t >= s.blinkAt || t - s.hopT < HOP;
+    busy ||= off || !!(m.listen || m.writing || tg.wobble || m.shake) || t >= s.blinkAt || t - s.hopT < HOP;
     next = Math.min(next, (s.blinkAt - t) * 1000);
   }
   frame = 0;
@@ -147,7 +149,7 @@ const sight = typeof IntersectionObserver === "undefined" ? undefined : new Inte
 /** Svelte action: animates one mascot svg toward the mood the getter gives. */
 export function animate(el: SVGSVGElement, mood: () => Mood) {
   const start = mood() === "logo" ? "logo" : "neutral";
-  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, hop: 0, hopT: -1, last: 0 }, mood, look: false, seen: true, set: parts(el) });
+  live.set(el, { s: { ...target(start), seed: Math.random() * 6, blinkAt: 1 + Math.random() * 3, waves: WAVES, hop: 0, hopT: -1, last: 0 }, mood, look: false, seen: true, set: parts(el) });
   sight?.observe(el);
   wake();
   return {
